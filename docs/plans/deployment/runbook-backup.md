@@ -4,8 +4,8 @@ The staging database is the only copy of the content. The backup is a nightly, e
 
 ## One-time setup (on the host)
 
-1. Create a Cloudflare R2 bucket for backups only (for example `factlens-staging-backups`) and an API token that can only read and write that bucket.
-2. Add a **lifecycle rule** on the bucket that deletes objects older than 14 days. Retention is not done by the script (there is no delete code to get wrong). Check the rule exists in the dashboard.
+1. Use the media bucket `factlens-prodv2` with the backup prefix `backups/`. Backups have no bucket of their own. The key in `backup.env` is the media key; R2 keys are scoped per bucket, not per prefix, so the protection is the encryption: keep the passphrase file on the host only.
+2. Add a **lifecycle rule** on the bucket, filtered to the prefix `backups/`, that deletes objects older than 14 days, so media is never affected. Retention is not done by the script (there is no delete code to get wrong). Check the rule exists in the dashboard.
 3. Create the passphrase file, readable only by root, and keep a second copy somewhere that is not the host (a password manager, a printed copy in a safe). Without it, no backup can be read:
    ```bash
    openssl rand -base64 48 > /root/factlens-backup.pass && chmod 600 /root/factlens-backup.pass
@@ -33,7 +33,7 @@ The staging database is the only copy of the content. The backup is a nightly, e
 Restoring replaces data, so do it into a **new** database first, check it, and only then switch the API to it.
 
 1. Stop writes: `docker compose stop worker api`. The newsroom and the site can stay up; they will show errors while the API is down.
-2. Pick the backup key from the bucket (the newest one before the incident).
+2. Pick the backup key from the bucket under `backups/` (the newest one before the incident). The key includes the prefix, for example `backups/factlens-<timestamp>.dump.enc`.
 3. Restore into a scratch database on the same server, for example `factlens_restore`:
    ```bash
    deploy/staging/backup/restore.sh factlens-<time>.dump.enc "$(docker compose ps -q postgres)" factlens_restore

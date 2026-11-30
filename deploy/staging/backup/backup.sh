@@ -9,6 +9,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 if [[ -f "$HERE/backup.env" ]]; then set -a; . "$HERE/backup.env"; set +a; fi
 
 : "${BACKUP_BUCKET:?set BACKUP_BUCKET}"
+# Backups share the media bucket under this prefix (no separate bucket; see the deployment plan).
+BACKUP_PREFIX="${BACKUP_PREFIX:-backups/}"
 : "${BACKUP_S3_ENDPOINT:?set BACKUP_S3_ENDPOINT}"
 : "${BACKUP_ACCESS_KEY_ID:?set BACKUP_ACCESS_KEY_ID}"
 : "${BACKUP_SECRET_ACCESS_KEY:?set BACKUP_SECRET_ACCESS_KEY}"
@@ -53,7 +55,7 @@ aws() {
   docker run --rm "${NETWORK_ARGS[@]}" --env-file "$WORK/aws.env" -v "$WORK:/work" -w /work \
     "$AWS_IMAGE" --endpoint-url "$BACKUP_S3_ENDPOINT" "$@"
 }
-aws s3 cp "$NAME" "s3://$BACKUP_BUCKET/$NAME" --only-show-errors
-aws s3 cp "$NAME.sha256" "s3://$BACKUP_BUCKET/$NAME.sha256" --only-show-errors
+aws s3 cp "$NAME" "s3://$BACKUP_BUCKET/$BACKUP_PREFIX$NAME" --only-show-errors
+aws s3 cp "$NAME.sha256" "s3://$BACKUP_BUCKET/$BACKUP_PREFIX$NAME.sha256" --only-show-errors
 
-echo "backup: uploaded $NAME ($(wc -c < "$WORK/$NAME") bytes) to s3://$BACKUP_BUCKET/"
+echo "backup: uploaded $NAME ($(wc -c < "$WORK/$NAME") bytes) to s3://$BACKUP_BUCKET/$BACKUP_PREFIX"
