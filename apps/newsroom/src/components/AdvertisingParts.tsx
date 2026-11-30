@@ -65,8 +65,8 @@ export function AdvertisingEditor({ advertisers, campaigns, placements, ads, ima
       </Panel>
       <Panel title="Ads" id="adv-ads-h">
         {ads.length === 0 ? <Empty>No ads booked yet.</Empty> : (
-          <ul className="space-y-1 text-sm">
-            {ads.map((a) => <li key={a.id}>{a.title} <span className="text-muted">({a.active ? 'on' : 'off'}, weight {a.weight})</span></li>)}
+          <ul className="space-y-3">
+            {ads.map((a) => <AdEditor key={a.id} ad={a} campaigns={campaigns} placements={placements} images={images} />)}
           </ul>
         )}
         <AdForm campaigns={campaigns} placements={placements} images={images} />
@@ -252,6 +252,83 @@ function PlacementEditor({ placement }: { placement: PlacementView }) {
         <Field label="Description"><input name="description" defaultValue={placement.description ?? ''} maxLength={500} className={inputClass} /></Field>
         <Field label="Reason"><input name="reason" required minLength={3} maxLength={500} className={inputClass} /></Field>
         <div className="flex items-end"><button type="submit" disabled={pending} className={buttonClass('primary')}>Save placement</button></div>
+        {error ? <div className="sm:col-span-2"><Notice kind="error" message={error.message} issues={error.issues} /></div> : null}
+      </form>
+    </li>
+  );
+}
+
+/**
+ * One ad. The category targets are not edited here yet, so the ad's current categories are sent back unchanged:
+ * the API replaces the list with whatever it receives, and an empty list would remove them.
+ */
+function AdEditor({ ad, campaigns, placements, images }: { ad: AdView; campaigns: CampaignView[]; placements: PlacementView[]; images: BookableImage[] }) {
+  const { error, pending, run } = useWrite();
+  // The ad's current image may no longer be bookable (its rights changed); keep it listed so the form still shows it.
+  const choices = ad.mediaAssetId && !images.some((i) => i.id === ad.mediaAssetId)
+    ? [...images, { id: ad.mediaAssetId, label: `${ad.mediaAssetId} (not bookable now)` }]
+    : images;
+  const save = (form: FormData) => {
+    const weight = Number(form.get('weight') ?? 1);
+    const priority = Number(form.get('priority') ?? 0);
+    run('PUT', `ads/ads/${ad.id}`, {
+      campaignId: String(form.get('campaignId') ?? ''),
+      placementId: String(form.get('placementId') ?? ''),
+      title: String(form.get('title') ?? ''),
+      format: 'image',
+      mediaAssetId: String(form.get('mediaAssetId') ?? ''),
+      targetUrl: String(form.get('targetUrl') ?? ''),
+      openInNewTab: form.get('openInNewTab') === 'on',
+      priority,
+      weight,
+      deviceTarget: String(form.get('deviceTarget') ?? 'all'),
+      locale: optionalText(form.get('locale')),
+      categoryIds: ad.categoryIds,
+      active: form.get('active') === 'on',
+      expectedVersion: ad.version,
+      reason: String(form.get('reason') ?? ''),
+    }, () => undefined);
+  };
+  return (
+    <li className="rounded-lg border border-line bg-panel p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+        <span className="font-medium">{ad.title}</span>
+        <code className="text-xs text-muted">{ad.active ? 'on' : 'off'} · version {ad.version}</code>
+      </div>
+      <form className={formClass} onSubmit={submitWith(save)}>
+        <Field label="Campaign">
+          <select name="campaignId" required defaultValue={ad.campaignId} className={inputClass}>
+            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Slot">
+          <select name="placementId" required defaultValue={ad.placementId} className={inputClass}>
+            {placements.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Title"><input name="title" required defaultValue={ad.title} maxLength={200} className={inputClass} /></Field>
+        <Field label="Image">
+          <select name="mediaAssetId" required defaultValue={ad.mediaAssetId ?? ''} className={inputClass}>
+            {choices.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+          </select>
+        </Field>
+        <Field label="Click goes to (https)"><input name="targetUrl" type="url" required defaultValue={ad.targetUrl} className={inputClass} /></Field>
+        <Field label="Device">
+          <select name="deviceTarget" defaultValue={ad.deviceTarget} className={inputClass}>
+            <option value="all">All</option>
+            <option value="desktop">Desktop</option>
+            <option value="mobile">Mobile</option>
+          </select>
+        </Field>
+        <Field label="Language (blank for all)"><input name="locale" defaultValue={ad.locale ?? ''} maxLength={16} className={inputClass} /></Field>
+        <Field label="Weight (1 to 100)"><input name="weight" type="number" min={1} max={100} defaultValue={ad.weight} required className={inputClass} /></Field>
+        <Field label="Priority (-100 to 100)"><input name="priority" type="number" min={-100} max={100} defaultValue={ad.priority} required className={inputClass} /></Field>
+        <Field label="Reason"><input name="reason" required minLength={3} maxLength={500} className={inputClass} /></Field>
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={ad.active} /> Active</label>
+          <label className="flex items-center gap-2"><input type="checkbox" name="openInNewTab" defaultChecked={ad.openInNewTab} /> Open in a new tab</label>
+          <button type="submit" disabled={pending} className={buttonClass('primary')}>Save ad</button>
+        </div>
         {error ? <div className="sm:col-span-2"><Notice kind="error" message={error.message} issues={error.issues} /></div> : null}
       </form>
     </li>
