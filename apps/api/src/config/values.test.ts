@@ -73,7 +73,8 @@ describe.skipIf(!adminUrl)('configuration value endpoint (database)', () => {
     const ok = await send('GET', '');
     expect(ok.statusCode).toBe(200);
     const keys = (ok.json() as Array<{ key: string }>).map((r) => r.key);
-    expect(keys).toHaveLength(5);
+    expect(keys).toHaveLength(6);
+    expect(keys).toContain('rate_limit.ad_redirect');
     expect(keys).toContain('rate_limit.login');
     expect(keys).not.toContain('workflow.transition_policy');
     expect(keys).toContain('rate_limit.search');

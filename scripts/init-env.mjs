@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Variables that are blank in the example and must not stay blank. */
-export const GENERATED = ['SESSION_SECRET', 'INTERNAL_API_TOKEN'];
+export const GENERATED = ['SESSION_SECRET', 'INTERNAL_API_TOKEN', 'ADS_REDIRECT_SECRET'];
 
 const randomSecret = () => randomBytes(36).toString('base64url'); // 48 characters
 

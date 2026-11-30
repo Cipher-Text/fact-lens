@@ -229,7 +229,7 @@ export class MediaService {
   }
 
   /**
-   * Bytes for readers. Only a derivative of an image that a live news uses, whose rights still
+   * Bytes for readers. Only a derivative of an image that a live news item or a live ad uses, whose rights still
    * allow the web. Anything else answers 404, whether it exists or not.
    */
   async publicFile(id: string, variant: string, liveStatuses: readonly string[]): Promise<{ body: Buffer; contentType: string }> {
@@ -240,6 +240,9 @@ export class MediaService {
           AND (m.rights_expires_at IS NULL OR m.rights_expires_at > now())
           AND (EXISTS (SELECT 1 FROM revision_media rm JOIN news s ON s.published_revision_id = rm.revision_id
                        WHERE rm.media_asset_id = m.id AND s.status = ANY ($2))
+             OR EXISTS (SELECT 1 FROM ad a JOIN ad_campaign c ON c.id = a.campaign_id
+                         WHERE a.media_asset_id = m.id AND a.active AND c.status = 'active'
+                           AND (c.start_at IS NULL OR c.start_at <= now()) AND (c.end_at IS NULL OR c.end_at > now()))
              OR ((EXISTS (SELECT 1 FROM tag t WHERE t.image_id = m.id AND t.status = 'active')
                   OR EXISTS (SELECT 1 FROM contributor c JOIN news_contributor nc ON nc.contributor_id = c.id
                               JOIN news s ON s.id = nc.news_id AND s.status = ANY ($2) AND s.published_revision_id IS NOT NULL

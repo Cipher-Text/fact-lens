@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { timestampSchema } from './common';
+import { redirectTtlMinutesSchema } from './ads';
 
 /**
  * Editorial/runtime configuration (docs/21 tier 3). Each key has a value schema, so a bad
@@ -121,6 +122,7 @@ export const DEFAULT_READING_RATES: ReadingRates = { en: 230, 'bn-BD': 170 };
 export function configValueSchema(key: string): z.ZodType | undefined {
   if (key === 'workflow.transition_policy') return workflowPolicySchema;
   if (key === 'rate_limit.login') return loginRateLimitSchema;
+  if (key === 'ads.redirect_ttl_minutes') return redirectTtlMinutesSchema;
   if (key.startsWith('rate_limit.')) return rateLimitSchema;
   if (key.startsWith('ai.use_case.')) return aiUseCasePolicySchema;
   if (key.startsWith('retention.')) return retentionRuleSchema;
@@ -138,7 +140,7 @@ export function parseConfigValue(key: string, value: unknown): unknown {
  * Rate limits that some code reads from their configuration row today. A limit with no reader would look editable
  * and change nothing, so it is not editable until its endpoint reads it (runtime-configuration plan, R3 and R4).
  */
-export const wiredRateLimitNames = ['login', 'search', 'upload', 'news_view_beacon', 'card_generation'] as const;
+export const wiredRateLimitNames = ['login', 'search', 'upload', 'news_view_beacon', 'card_generation', 'ad_redirect'] as const;
 
 /** AI budgets: no AI gateway reads them yet, so none is editable (runtime-configuration plan, R3). */
 export const wiredAiUseCases = [] as const;
@@ -151,6 +153,8 @@ export const wiredAiUseCases = [] as const;
 export function isEditableConfigKey(key: string): boolean {
   if (key.startsWith('rate_limit.')) return (wiredRateLimitNames as readonly string[]).includes(key.slice('rate_limit.'.length));
   if (key.startsWith('ai.use_case.')) return (wiredAiUseCases as readonly string[]).includes(key.slice('ai.use_case.'.length));
+  // Read by the redirect on each click (ADR-070), so it is editable.
+  if (key === 'ads.redirect_ttl_minutes') return true;
   return false;
 }
 

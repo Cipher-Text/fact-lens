@@ -1,6 +1,6 @@
 # Plan: advertising (Epic G)
 
-Status: **draft, not started.** Decisions 1 to 7 need an answer before task G1. Decision 2 (event capture) also needs the legal review in ADR-065 before G6.
+Status: **G1 to G4 built, not committed; G6 to G8 not started.** The recommended defaults were used for decisions 1 to 7 (recorded in ADR-070). G5 (event capture) is removed: ADR-070 keeps no counts until the legal review under ADR-065 sets a period. Per-task specs are in `docs/plans/advertising/`.
 
 ## Goal
 

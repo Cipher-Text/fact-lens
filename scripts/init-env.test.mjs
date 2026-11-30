@@ -81,6 +81,6 @@ test('running it again changes nothing', () => {
 });
 
 test('treats a missing line as blank so a stale file is not left without a secret', () => {
-  assert.deepEqual(blankSecrets('A=1\nSESSION_SECRET=x\n'), ['INTERNAL_API_TOKEN']);
+  assert.deepEqual(blankSecrets('A=1\nSESSION_SECRET=x\n'), ['INTERNAL_API_TOKEN', 'ADS_REDIRECT_SECRET']);
   assert.deepEqual(blankSecrets('SESSION_SECRET=  \nINTERNAL_API_TOKEN=y\n'), ['SESSION_SECRET']);
 });

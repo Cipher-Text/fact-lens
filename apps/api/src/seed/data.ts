@@ -56,6 +56,8 @@ export const categories = [
  */
 export const configuration: ReadonlyArray<{ key: string; scope: string; value: unknown }> = [
   { key: 'workflow.transition_policy', scope: 'global', value: defaultWorkflowPolicy },
+  // Advertising click links last this long (ADR-070). Editable; read by the redirect on each click.
+  { key: 'ads.redirect_ttl_minutes', scope: 'global', value: 10 },
   { key: 'reading.words_per_minute', scope: 'global', value: { en: 230, 'bn-BD': 170 } },
   // The sign-in limit as it was enforced in code (20 a minute). Two requests make one sign-in with an authenticator,
   // so a stricter seed would lock out an editor who mistypes once. Any change must stay within the floor (contracts).
@@ -130,6 +132,14 @@ export const roles: ReadonlyArray<{ key: string; name: string; capabilities: rea
  * defeats the duplicate check and the source link. RSS access is not a licence to republish: the
  * inbox keeps a short plain snippet and a link, and an editor writes the story.
  */
+/** The four slots the public site shows ads in (ADR-070). Image creatives only at launch. */
+export const adPlacements: ReadonlyArray<{ key: string; name: string; description: string }> = [
+  { key: 'ad-top', name: 'Top banner', description: 'Across the top of the home, category and article pages.' },
+  { key: 'ad-band', name: 'Band', description: 'Between sections of the home page.' },
+  { key: 'ad-inset', name: 'Inset', description: 'Inside a list of stories.' },
+  { key: 'ad-rail', name: 'Rail', description: 'Beside the article, on wide screens.' },
+];
+
 export const feeds: ReadonlyArray<{ name: string; url: string; pollMinutes: number }> = [
   { name: 'Al Jazeera English', url: 'https://www.aljazeera.com/xml/rss/all.xml', pollMinutes: 15 },
   { name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', pollMinutes: 15 },

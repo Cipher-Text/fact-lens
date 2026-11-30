@@ -20,7 +20,7 @@ export type ServiceName = 'api' | 'worker' | 'newsroom' | 'web';
  * holds. The worker and the API share INTERNAL_API_TOKEN, and the API also owns the database and Redis addresses.
  */
 export const SERVICE_SECRETS: Record<ServiceName, readonly string[]> = {
-  api: ['DATABASE_URL', 'REDIS_URL', 'INTERNAL_API_TOKEN', 'AUTH_SIGNING_KEY', 'AUTH_ENCRYPTION_KEY', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'GEMINI_API_KEY', 'POLL_HASH_SECRET'],
+  api: ['DATABASE_URL', 'REDIS_URL', 'INTERNAL_API_TOKEN', 'AUTH_SIGNING_KEY', 'AUTH_ENCRYPTION_KEY', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'GEMINI_API_KEY', 'POLL_HASH_SECRET', 'ADS_REDIRECT_SECRET'],
   worker: ['DATABASE_URL', 'REDIS_URL', 'INTERNAL_API_TOKEN'],
   newsroom: ['SESSION_SECRET', 'OIDC_CLIENT_SECRET'],
   web: [],
@@ -84,6 +84,8 @@ export const apiEnvSchema = z.object({
   GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
   /** Keys the hashes behind poll votes. Unset, it is derived from INTERNAL_API_TOKEN; with neither, voting is off. */
   POLL_HASH_SECRET: z.string().min(32).optional(),
+  // Signs the ad click links (ADR-070). Unset means the click endpoint refuses every link.
+  ADS_REDIRECT_SECRET: z.string().optional().transform((v) => v?.trim() || undefined).pipe(z.string().min(32).optional()),
   // The public site's identity: its social accounts and contact details. They are deployment settings, not
   // editorial data, so they come from here and nowhere else. Empty means not set: the site keeps its default
   // social links (each network's front page) and shows no contact detail.

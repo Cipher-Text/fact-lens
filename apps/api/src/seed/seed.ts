@@ -1,7 +1,7 @@
 import { canonicalizeUrl, featureFlagKeys, parseConfigValue } from '@fact-lens/contracts';
 import type { Pool } from 'pg';
 import { tags } from './tags';
-import { categories, configuration, desks, featureFlags, feeds, regions, roles } from './data';
+import { adPlacements, categories, configuration, desks, featureFlags, feeds, regions, roles } from './data';
 import { withTransaction } from '../db/transaction';
 
 export interface SeedResult {
@@ -13,6 +13,7 @@ export interface SeedResult {
   featureFlags: number;
   roles: number;
   feeds: number;
+  adPlacements: number;
 }
 
 /** Inserts reference data in one transaction. Existing rows are left as they are. */
@@ -25,7 +26,7 @@ export async function seedReferenceData(pool: Pool): Promise<SeedResult> {
 
   return withTransaction(pool, async (db) => {
     const count = async (sql: string, params: unknown[]) => (await db.query(sql, params)).rowCount ?? 0;
-    const result: SeedResult = { desks: 0, categories: 0, regions: 0, tags: 0, configuration: 0, featureFlags: 0, roles: 0, feeds: 0 };
+    const result: SeedResult = { desks: 0, categories: 0, regions: 0, tags: 0, configuration: 0, featureFlags: 0, roles: 0, feeds: 0, adPlacements: 0 };
 
     for (const d of desks) {
       result.desks += await count('INSERT INTO desk (key, name) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [d.key, d.name]);
@@ -71,6 +72,13 @@ export async function seedReferenceData(pool: Pool): Promise<SeedResult> {
       result.configuration += await count(
         'INSERT INTO configuration (key, scope, value, updated_by) VALUES ($1, $2, $3, $4) ON CONFLICT (key, scope) DO NOTHING',
         [c.key, c.scope, JSON.stringify(c.value), 'seed'],
+      );
+    }
+
+    for (const p of adPlacements) {
+      result.adPlacements += await count(
+        `INSERT INTO ad_placement (key, name, description, allowed_formats) VALUES ($1, $2, $3, ARRAY['image']) ON CONFLICT (key) DO NOTHING`,
+        [p.key, p.name, p.description],
       );
     }
 
