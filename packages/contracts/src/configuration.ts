@@ -16,9 +16,13 @@ export const workflowPolicySchema = z.object({
 });
 export type WorkflowPolicy = z.infer<typeof workflowPolicySchema>;
 
+/** Bounds keep an edit from turning a limit off (0) or making it meaningless (a week-long window). */
+export const RATE_LIMIT_MAX = 100_000;
+export const RATE_LIMIT_WINDOW_MAX_SECONDS = 86_400;
+
 export const rateLimitSchema = z.object({
-  limit: z.number().int().positive(),
-  windowSeconds: z.number().int().positive(),
+  limit: z.number().int().min(1).max(RATE_LIMIT_MAX),
+  windowSeconds: z.number().int().min(1).max(RATE_LIMIT_WINDOW_MAX_SECONDS),
 });
 export type RateLimit = z.infer<typeof rateLimitSchema>;
 
@@ -30,7 +34,7 @@ export const aiUseCasePolicySchema = z.object({
   provider: z.string().min(1),
   /** Model alias; null until an operator chooses one. */
   model: z.string().min(1).nullable(),
-  monthlyBudgetUsd: z.number().nonnegative(),
+  monthlyBudgetUsd: z.number().nonnegative().max(100_000),
 });
 export type AiUseCasePolicy = z.infer<typeof aiUseCasePolicySchema>;
 
@@ -117,6 +121,26 @@ export function parseConfigValue(key: string, value: unknown): unknown {
   if (!schema) throw new Error(`Unknown configuration key: ${key}`);
   return schema.parse(value);
 }
+
+/**
+ * Keys an editor may change from the newsroom (runtime-configuration plan, decision 1): the rate limits and
+ * the AI budgets. The workflow policy stays governed by its own screen, retention has no value yet, and the
+ * reading rates are not in the first slice.
+ */
+export function isEditableConfigKey(key: string): boolean {
+  if (key.startsWith('rate_limit.')) return (rateLimitNames as readonly string[]).includes(key.slice('rate_limit.'.length));
+  if (key.startsWith('ai.use_case.')) return (aiUseCases as readonly string[]).includes(key.slice('ai.use_case.'.length));
+  return false;
+}
+
+/** What an editor sends to change a value. `expectedVersion` stops a stale edit overwriting a newer one. */
+export const configurationUpdateSchema = z.object({
+  value: z.unknown(),
+  expectedVersion: z.number().int().positive(),
+  /** Required: every runtime change is audited with its reason (docs/12). */
+  reason: z.string().trim().min(3).max(500),
+});
+export type ConfigurationUpdate = z.infer<typeof configurationUpdateSchema>;
 
 export const configurationSchema = z.object({
   key: z.string(),

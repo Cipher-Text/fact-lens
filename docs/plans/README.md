@@ -26,6 +26,7 @@ Each task in a plan is one of: `pending`, `in progress`, `in review`, `merged`, 
 | [product/T10-reading-time](./product/T10-reading-time.md) | Built: steps 1 to 5 committed |
 | [card-duplicate-renders](./card-duplicate-renders.md) | Done: migration and upload change merged (ADR-036) |
 | [social-distribution](./social-distribution.md) | Draft: Facebook Page first; decisions 1 to 5 open, nothing built |
+| [runtime-configuration](./runtime-configuration.md) | Draft: closes the gaps in doc 21 (editable values, unread limits and flags); decisions 1 to 3 open |
 
 Add a row when a plan is written. Update its status after each merge, and update `docs/22-implementation-status.md` when what is built changes.
 
