@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { bff } from '@/lib/client';
 import { submitWith } from '@/lib/form';
 import { isoToLocal, localToIso, optionalText, type AdView, type AdvertiserView, type BookableImage, type CampaignView, type PlacementView } from '@/lib/advertising';
+import type { Category } from '@fact-lens/contracts';
 import { buttonClass, Empty, Field, inputClass, Notice, Panel } from './ui';
 
 type Failure = { message: string; issues: string[] } | null;
@@ -32,8 +33,8 @@ function useWrite() {
 
 const formClass = 'mt-3 grid gap-2 sm:grid-cols-2';
 
-export function AdvertisingEditor({ advertisers, campaigns, placements, ads, images }: {
-  advertisers: AdvertiserView[]; campaigns: CampaignView[]; placements: PlacementView[]; ads: AdView[]; images: BookableImage[];
+export function AdvertisingEditor({ advertisers, campaigns, placements, ads, images, categories }: {
+  advertisers: AdvertiserView[]; campaigns: CampaignView[]; placements: PlacementView[]; ads: AdView[]; images: BookableImage[]; categories: Category[];
 }) {
   return (
     <div className="max-w-4xl space-y-6">
@@ -66,10 +67,10 @@ export function AdvertisingEditor({ advertisers, campaigns, placements, ads, ima
       <Panel title="Ads" id="adv-ads-h">
         {ads.length === 0 ? <Empty>No ads booked yet.</Empty> : (
           <ul className="space-y-3">
-            {ads.map((a) => <AdEditor key={a.id} ad={a} campaigns={campaigns} placements={placements} images={images} />)}
+            {ads.map((a) => <AdEditor key={a.id} ad={a} campaigns={campaigns} placements={placements} images={images} categories={categories} />)}
           </ul>
         )}
-        <AdForm campaigns={campaigns} placements={placements} images={images} />
+        <AdForm campaigns={campaigns} placements={placements} images={images} categories={categories} />
       </Panel>
     </div>
   );
@@ -258,11 +259,30 @@ function PlacementEditor({ placement }: { placement: PlacementView }) {
   );
 }
 
+/** The sections an ad is shown in. Nothing ticked means every section (ADR-070). */
+function CategoryChecks({ categories, selected }: { categories: Category[]; selected: string[] }) {
+  return (
+    <fieldset className="sm:col-span-2">
+      <legend className="mb-1 text-sm font-medium">Sections (none ticked: every section)</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {categories.map((c) => (
+          <label key={c.id} className="flex items-center gap-2">
+            <input type="checkbox" name="categoryIds" value={c.id} defaultChecked={selected.includes(c.id)} />
+            {c.labels.find((l) => l.locale === 'en')?.name ?? c.key}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /**
- * One ad. The category targets are not edited here yet, so the ad's current categories are sent back unchanged:
- * the API replaces the list with whatever it receives, and an empty list would remove them.
+ * One ad. The API replaces an ad's sections with the list it receives, so a section that is no longer offered (archived)
+ * is sent back as a hidden field, and is not lost on save.
  */
-function AdEditor({ ad, campaigns, placements, images }: { ad: AdView; campaigns: CampaignView[]; placements: PlacementView[]; images: BookableImage[] }) {
+function AdEditor({ ad, campaigns, placements, images, categories }: {
+  ad: AdView; campaigns: CampaignView[]; placements: PlacementView[]; images: BookableImage[]; categories: Category[];
+}) {
   const { error, pending, run } = useWrite();
   // The ad's current image may no longer be bookable (its rights changed); keep it listed so the form still shows it.
   const choices = ad.mediaAssetId && !images.some((i) => i.id === ad.mediaAssetId)
@@ -283,7 +303,7 @@ function AdEditor({ ad, campaigns, placements, images }: { ad: AdView; campaigns
       weight,
       deviceTarget: String(form.get('deviceTarget') ?? 'all'),
       locale: optionalText(form.get('locale')),
-      categoryIds: ad.categoryIds,
+      categoryIds: form.getAll('categoryIds').map(String),
       active: form.get('active') === 'on',
       expectedVersion: ad.version,
       reason: String(form.get('reason') ?? ''),
@@ -323,6 +343,10 @@ function AdEditor({ ad, campaigns, placements, images }: { ad: AdView; campaigns
         <Field label="Language (blank for all)"><input name="locale" defaultValue={ad.locale ?? ''} maxLength={16} className={inputClass} /></Field>
         <Field label="Weight (1 to 100)"><input name="weight" type="number" min={1} max={100} defaultValue={ad.weight} required className={inputClass} /></Field>
         <Field label="Priority (-100 to 100)"><input name="priority" type="number" min={-100} max={100} defaultValue={ad.priority} required className={inputClass} /></Field>
+        <CategoryChecks categories={categories} selected={ad.categoryIds} />
+        {ad.categoryIds
+          .filter((id) => !categories.some((c) => c.id === id))
+          .map((id) => <input key={id} type="hidden" name="categoryIds" value={id} />)}
         <Field label="Reason"><input name="reason" required minLength={3} maxLength={500} className={inputClass} /></Field>
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={ad.active} /> Active</label>
@@ -335,7 +359,9 @@ function AdEditor({ ad, campaigns, placements, images }: { ad: AdView; campaigns
   );
 }
 
-function AdForm({ campaigns, placements, images }: { campaigns: CampaignView[]; placements: PlacementView[]; images: BookableImage[] }) {
+function AdForm({ campaigns, placements, images, categories }: {
+  campaigns: CampaignView[]; placements: PlacementView[]; images: BookableImage[]; categories: Category[];
+}) {
   const { error, pending, run } = useWrite();
   const save = (form: FormData, element: HTMLFormElement) => {
     const weight = Number(form.get('weight') ?? 1);
@@ -352,7 +378,7 @@ function AdForm({ campaigns, placements, images }: { campaigns: CampaignView[]; 
       weight,
       deviceTarget: String(form.get('deviceTarget') ?? 'all'),
       locale: optionalText(form.get('locale')),
-      categoryIds: [],
+      categoryIds: form.getAll('categoryIds').map(String),
       active: form.get('active') === 'on',
       reason: String(form.get('reason') ?? ''),
     }, () => element.reset());
@@ -386,6 +412,7 @@ function AdForm({ campaigns, placements, images }: { campaigns: CampaignView[]; 
       <Field label="Language (blank for all)"><input name="locale" placeholder="en or bn-BD" maxLength={16} className={inputClass} /></Field>
       <Field label="Weight (1 to 100)"><input name="weight" type="number" min={1} max={100} defaultValue={1} required className={inputClass} /></Field>
       <Field label="Priority (-100 to 100)"><input name="priority" type="number" min={-100} max={100} defaultValue={0} required className={inputClass} /></Field>
+      <CategoryChecks categories={categories} selected={[]} />
       <Field label="Reason"><input name="reason" required minLength={3} maxLength={500} className={inputClass} /></Field>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked /> Active</label>
