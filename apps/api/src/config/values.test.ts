@@ -69,69 +69,66 @@ describe.skipIf(!adminUrl)('configuration value endpoint (database)', () => {
   const row = async (key: string) =>
     (await db.pool.query(`SELECT value, version, updated_by FROM configuration WHERE key = $1 AND scope = 'global'`, [key])).rows[0];
 
-  it('lists the rate limits and AI budgets for config.manage only', async () => {
+  it('lists the editable rate limits for config.manage only', async () => {
     const ok = await send('GET', '');
     expect(ok.statusCode).toBe(200);
     const keys = (ok.json() as Array<{ key: string }>).map((r) => r.key);
-    expect(keys).toHaveLength(15);
+    expect(keys).toHaveLength(5);
+    expect(keys).toContain('rate_limit.login');
     expect(keys).not.toContain('workflow.transition_policy');
-    expect(keys).toContain('rate_limit.ai');
+    expect(keys).toContain('rate_limit.search');
     expect((await send('GET', '', undefined, ['managing_editor'])).statusCode).toBe(403);
     expect((await app.inject({ method: 'GET', url: '/config/values' })).statusCode).toBe(401);
   });
 
   it('changes a rate limit, moves the version on, and audits the old and new value with the reason', async () => {
-    const res = await send('PUT', 'rate_limit.ai', { value: { limit: 30, windowSeconds: 60 }, expectedVersion: 1, reason: 'raise for the election desk' });
+    const res = await send('PUT', 'rate_limit.search', { value: { limit: 30, windowSeconds: 60 }, expectedVersion: 1, reason: 'raise for the election desk' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ key: 'rate_limit.ai', version: 2, value: { limit: 30, windowSeconds: 60 } });
-    expect(await row('rate_limit.ai')).toMatchObject({ version: 2, updated_by: 'admin-1' });
+    expect(res.json()).toMatchObject({ key: 'rate_limit.search', version: 2, value: { limit: 30, windowSeconds: 60 } });
+    expect(await row('rate_limit.search')).toMatchObject({ version: 2, updated_by: 'admin-1' });
 
-    const audit = await db.pool.query(`SELECT * FROM audit_event WHERE action = 'configuration.update' AND object_id = 'rate_limit.ai'`);
+    const audit = await db.pool.query(`SELECT * FROM audit_event WHERE action = 'configuration.update' AND object_id = 'rate_limit.search'`);
     expect(audit.rows).toHaveLength(1);
     expect(audit.rows[0]).toMatchObject({
       actor_type: 'human', actor_id: 'admin-1', object_type: 'configuration',
-      previous_state: '{"limit":20,"windowSeconds":60}', new_state: '{"limit":30,"windowSeconds":60}',
+      previous_state: '{"limit":60,"windowSeconds":60}', new_state: '{"limit":30,"windowSeconds":60}',
       reason: 'raise for the election desk',
     });
     expect(audit.rows[0].request_id).toBeTruthy();
   });
 
-  it('changes an AI budget with its model and budget', async () => {
+  it('does not let an editor change an AI budget, because no gateway reads it yet', async () => {
     const res = await send('PUT', 'ai.use_case.translation', {
       value: { provider: 'gemini', model: 'gemini-2.5-flash', monthlyBudgetUsd: 50 }, expectedVersion: 1, reason: 'translation pilot budget',
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ version: 2, value: { monthlyBudgetUsd: 50, model: 'gemini-2.5-flash' } });
+    expect(res.statusCode).toBe(404);
+    expect((await row('ai.use_case.translation')).version).toBe(1);
   });
 
   it('refuses a value that breaks its floor and leaves the row and the audit alone', async () => {
-    const before = await row('rate_limit.ai');
-    const auditBefore = (await db.pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE object_id = 'rate_limit.ai'`)).rows[0].n;
+    const before = await row('rate_limit.search');
+    const auditBefore = (await db.pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE object_id = 'rate_limit.search'`)).rows[0].n;
 
-    const off = await send('PUT', 'rate_limit.ai', { value: { limit: 0, windowSeconds: 60 }, expectedVersion: 2, reason: 'switch it off' });
+    const off = await send('PUT', 'rate_limit.search', { value: { limit: 0, windowSeconds: 60 }, expectedVersion: 2, reason: 'switch it off' });
     expect(off.statusCode).toBe(400);
-    const budget = await send('PUT', 'ai.use_case.summary', {
-      value: { provider: 'gemini', model: null, monthlyBudgetUsd: -5 }, expectedVersion: 1, reason: 'negative budget',
-    });
-    expect(budget.statusCode).toBe(400);
 
-    expect(await row('rate_limit.ai')).toEqual(before);
-    const auditAfter = (await db.pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE object_id = 'rate_limit.ai'`)).rows[0].n;
+    expect(await row('rate_limit.search')).toEqual(before);
+    const auditAfter = (await db.pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE object_id = 'rate_limit.search'`)).rows[0].n;
     expect(auditAfter).toBe(auditBefore);
   });
 
   it('refuses an edit made from an older version', async () => {
-    const res = await send('PUT', 'rate_limit.ai', { value: { limit: 40, windowSeconds: 60 }, expectedVersion: 1, reason: 'stale tab' });
+    const res = await send('PUT', 'rate_limit.search', { value: { limit: 40, windowSeconds: 60 }, expectedVersion: 1, reason: 'stale tab' });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ error: { code: 'conflict', details: { currentVersion: 2 } } });
-    expect((await row('rate_limit.ai')).value).toEqual({ limit: 30, windowSeconds: 60 });
+    expect((await row('rate_limit.search')).value).toEqual({ limit: 30, windowSeconds: 60 });
   });
 
   it('does not audit an edit that changes nothing', async () => {
-    const res = await send('PUT', 'rate_limit.ai', { value: { limit: 30, windowSeconds: 60 }, expectedVersion: 2, reason: 'same value again' });
+    const res = await send('PUT', 'rate_limit.search', { value: { limit: 30, windowSeconds: 60 }, expectedVersion: 2, reason: 'same value again' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ version: 2 });
-    const n = await db.pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE object_id = 'rate_limit.ai' AND reason = 'same value again'`);
+    const n = await db.pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE object_id = 'rate_limit.search' AND reason = 'same value again'`);
     expect(n.rows[0].n).toBe(0);
   });
 
@@ -146,8 +143,9 @@ describe.skipIf(!adminUrl)('configuration value endpoint (database)', () => {
   });
 
   it('refuses a change by a user without config.manage', async () => {
-    const res = await send('PUT', 'rate_limit.search', { value: { limit: 5, windowSeconds: 60 }, expectedVersion: 1, reason: 'not allowed' }, ['managing_editor']);
+    const before = (await row('rate_limit.search')).version;
+    const res = await send('PUT', 'rate_limit.search', { value: { limit: 5, windowSeconds: 60 }, expectedVersion: before, reason: 'not allowed' }, ['managing_editor']);
     expect(res.statusCode).toBe(403);
-    expect((await row('rate_limit.search')).version).toBe(1);
+    expect((await row('rate_limit.search')).version).toBe(before);
   });
 });

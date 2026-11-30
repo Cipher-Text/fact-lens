@@ -24,6 +24,17 @@ export const rateLimitSchema = z.object({
   limit: z.number().int().min(1).max(RATE_LIMIT_MAX),
   windowSeconds: z.number().int().min(1).max(RATE_LIMIT_WINDOW_MAX_SECONDS),
 });
+
+/**
+ * The floor on sign-in attempts (docs/12, ADR-058): from one address at most this many attempts a minute, on average.
+ * An edit may tighten sign-in during an attack, never loosen it past this. Code enforces it; the row cannot override it.
+ */
+export const LOGIN_MAX_ATTEMPTS_PER_MINUTE = 20;
+
+export const loginRateLimitSchema = rateLimitSchema.refine(
+  (v) => v.limit * 60 <= LOGIN_MAX_ATTEMPTS_PER_MINUTE * v.windowSeconds,
+  { message: `At most ${LOGIN_MAX_ATTEMPTS_PER_MINUTE} sign-in attempts a minute from one address` },
+);
 export type RateLimit = z.infer<typeof rateLimitSchema>;
 
 export const aiUseCases = [
@@ -109,6 +120,7 @@ export const DEFAULT_READING_RATES: ReadingRates = { en: 230, 'bn-BD': 170 };
 /** Picks the value schema for a configuration key, or undefined for an unknown key. */
 export function configValueSchema(key: string): z.ZodType | undefined {
   if (key === 'workflow.transition_policy') return workflowPolicySchema;
+  if (key === 'rate_limit.login') return loginRateLimitSchema;
   if (key.startsWith('rate_limit.')) return rateLimitSchema;
   if (key.startsWith('ai.use_case.')) return aiUseCasePolicySchema;
   if (key.startsWith('retention.')) return retentionRuleSchema;
@@ -123,13 +135,22 @@ export function parseConfigValue(key: string, value: unknown): unknown {
 }
 
 /**
+ * Rate limits that some code reads from their configuration row today. A limit with no reader would look editable
+ * and change nothing, so it is not editable until its endpoint reads it (runtime-configuration plan, R3 and R4).
+ */
+export const wiredRateLimitNames = ['login', 'search', 'upload', 'news_view_beacon', 'card_generation'] as const;
+
+/** AI budgets: no AI gateway reads them yet, so none is editable (runtime-configuration plan, R3). */
+export const wiredAiUseCases = [] as const;
+
+/**
  * Keys an editor may change from the newsroom (runtime-configuration plan, decision 1): the rate limits and
- * the AI budgets. The workflow policy stays governed by its own screen, retention has no value yet, and the
- * reading rates are not in the first slice.
+ * the AI budgets that something reads. The workflow policy stays governed by its own screen, retention has no value
+ * yet, and the reading rates are not in the first slice.
  */
 export function isEditableConfigKey(key: string): boolean {
-  if (key.startsWith('rate_limit.')) return (rateLimitNames as readonly string[]).includes(key.slice('rate_limit.'.length));
-  if (key.startsWith('ai.use_case.')) return (aiUseCases as readonly string[]).includes(key.slice('ai.use_case.'.length));
+  if (key.startsWith('rate_limit.')) return (wiredRateLimitNames as readonly string[]).includes(key.slice('rate_limit.'.length));
+  if (key.startsWith('ai.use_case.')) return (wiredAiUseCases as readonly string[]).includes(key.slice('ai.use_case.'.length));
   return false;
 }
 

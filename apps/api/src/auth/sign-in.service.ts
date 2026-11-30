@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { HttpException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import type { DevAccount, SignInResult, SignedIn } from '@fact-lens/contracts';
+import { loginRateLimitSchema, type DevAccount, type SignInResult, type SignedIn } from '@fact-lens/contracts';
 import { jwtVerify, SignJWT } from 'jose';
 import type { Redis } from 'ioredis';
 import type { Pool, PoolClient } from 'pg';
@@ -303,20 +303,35 @@ export class SignInService {
     return ip ? createHash('sha256').update(`${this.views.hashSecret ?? ''}|${ip}`).digest('hex').slice(0, 32) : null;
   }
 
-  /** The attempts from one address per minute across the sign-in endpoints. Without Redis nothing is limited. */
+  /**
+   * The attempts from one address across the sign-in endpoints, in windows set by `rate_limit.login`. Without Redis
+   * nothing is limited. A test may pin the count with `attemptsPerMinute` in the options.
+   */
   private async limit(ip: string | null): Promise<void> {
     if (!this.redis || !ip) return;
-    const slot = Math.floor(Date.now() / 60000);
+    const set = await this.loginLimit();
+    const slot = Math.floor(Date.now() / 1000 / set.windowSeconds);
     const key = `${this.views.prefix}:rl:signin:${slot}:${this.addressHash(ip)}`;
     let count: number;
     try {
-      count = await countInWindow(this.redis, key, 60);
+      count = await countInWindow(this.redis, key, set.windowSeconds);
     } catch (err) {
       if (!(err instanceof RateLimitUnavailableError)) throw err;
       // Refused, not let through: this limit is what stops guessing (ADR-058).
       throw new ServiceUnavailableException('Sign-in is temporarily unavailable. Try again shortly.');
     }
-    const allowed = this.options?.attemptsPerMinute ?? ATTEMPTS_PER_MINUTE;
-    if (count > allowed) throw new HttpException('Too many attempts. Try again shortly.', 429);
+    if (count > set.limit) throw new HttpException('Too many attempts. Try again shortly.', 429);
+  }
+
+  /**
+   * The sign-in limit from its configuration row. A row that is missing or breaks the floor (contracts) falls back to
+   * the floor's own default, so a bad edit cannot loosen sign-in.
+   */
+  private async loginLimit(): Promise<{ limit: number; windowSeconds: number }> {
+    if (this.options?.attemptsPerMinute !== undefined) return { limit: this.options.attemptsPerMinute, windowSeconds: 60 };
+    const { rows } = await this.pool.query<{ value: unknown }>(
+      `SELECT value FROM configuration WHERE key = 'rate_limit.login' AND scope = 'global'`);
+    const parsed = loginRateLimitSchema.safeParse(rows[0]?.value);
+    return parsed.success ? parsed.data : { limit: ATTEMPTS_PER_MINUTE, windowSeconds: 60 };
   }
 }

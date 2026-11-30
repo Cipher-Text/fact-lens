@@ -1,10 +1,16 @@
-import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import {
+  ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException, ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
+import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { cardAspectRatios, type CardRequest, type GeneratedCardListItem, type Principal } from '@fact-lens/contracts';
+import { cardAspectRatios, parseConfigValue, type CardRequest, type GeneratedCardListItem, type Principal } from '@fact-lens/contracts';
 import { AuditService } from '../audit/audit.service';
+import { REDIS_CLIENT, VIEWS_OPTIONS, type ViewsOptions } from '../analytics/views.service';
 import type { Actor } from '../common/http';
+import { countInWindow, RateLimitUnavailableError } from '../common/rate-limit';
 import { PG_POOL } from '../db/pool';
 import { withTransaction } from '../db/transaction';
 import { sourceRefusal } from './cards.service';
@@ -38,12 +44,42 @@ export class CardRequestsService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis | null,
+    @Inject(VIEWS_OPTIONS) private readonly redisKeys: ViewsOptions,
   ) {}
+
+  /**
+   * The card-request limit (`rate_limit.card_generation`, default 20 a minute) per signed-in account. Mechanics match
+   * the upload limit: every attempt counts, no Redis means no limit, and Redis that cannot answer refuses the request
+   * (fail-closed for writes, ADR-058).
+   */
+  private async underCardRequestLimit(subject: string): Promise<void> {
+    if (!this.redis) return;
+    const { rows } = await this.pool.query<{ value: unknown }>(
+      `SELECT value FROM configuration WHERE key = 'rate_limit.card_generation' AND scope = 'global'`);
+    const set = rows[0]
+      ? (parseConfigValue('rate_limit.card_generation', rows[0].value) as { limit: number; windowSeconds: number })
+      : { limit: 20, windowSeconds: 60 };
+    const slot = Math.floor(Date.now() / 1000 / set.windowSeconds);
+    const hash = createHash('sha256').update(subject).digest('hex');
+    const key = `${this.redisKeys.prefix}:rl:card_generation:${slot}:${hash}`;
+    let count: number;
+    try {
+      count = await countInWindow(this.redis, key, set.windowSeconds);
+    } catch (err) {
+      if (!(err instanceof RateLimitUnavailableError)) throw err;
+      throw new ServiceUnavailableException('Card requests are temporarily unavailable. Try again shortly.');
+    }
+    if (count > set.limit) {
+      throw new HttpException('Too many card requests. Try again shortly.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+  }
 
   /** Records a card request: a pending output asset, the card, and the outbox event that starts the render. */
   async request(newsId: string, input: CardRequest, actor: Actor): Promise<GeneratedCardListItem> {
     const enabled = await this.pool.query<{ enabled: boolean }>(`SELECT enabled FROM feature_flag WHERE key = 'cards.generation'`);
     if (!enabled.rows[0]?.enabled) throw new ConflictException({ message: 'Card generation is turned off', reason: 'cards_disabled' });
+    await this.underCardRequestLimit(actor.principal.subject);
 
     const news = await this.pool.query<{ id: string }>('SELECT id FROM news WHERE id = $1', [newsId]);
     if (!news.rows[0]) throw new NotFoundException('News not found');

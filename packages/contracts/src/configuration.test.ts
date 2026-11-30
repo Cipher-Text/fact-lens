@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aiUseCasePolicySchema, configurationUpdateSchema, configValueSchema, isEditableConfigKey, rateLimitSchema,
+  aiUseCasePolicySchema, configurationUpdateSchema, configValueSchema, isEditableConfigKey, loginRateLimitSchema, rateLimitSchema,
 } from './configuration';
 
 describe('configuration floors (R1)', () => {
@@ -17,6 +17,15 @@ describe('configuration floors (R1)', () => {
     }
   });
 
+  it('keeps the sign-in limit at or below 20 attempts a minute, and lets it be tightened', () => {
+    expect(configValueSchema('rate_limit.login')).toBe(loginRateLimitSchema);
+    expect(loginRateLimitSchema.safeParse({ limit: 20, windowSeconds: 60 }).success).toBe(true);
+    expect(loginRateLimitSchema.safeParse({ limit: 100, windowSeconds: 300 }).success).toBe(true);
+    expect(loginRateLimitSchema.safeParse({ limit: 2, windowSeconds: 60 }).success).toBe(true);
+    expect(loginRateLimitSchema.safeParse({ limit: 21, windowSeconds: 60 }).success).toBe(false);
+    expect(loginRateLimitSchema.safeParse({ limit: 101, windowSeconds: 300 }).success).toBe(false);
+  });
+
   it('caps an AI budget and keeps it non-negative', () => {
     const base = { provider: 'gemini', model: null };
     expect(aiUseCasePolicySchema.safeParse({ ...base, monthlyBudgetUsd: 0 }).success).toBe(true);
@@ -24,12 +33,15 @@ describe('configuration floors (R1)', () => {
     expect(aiUseCasePolicySchema.safeParse({ ...base, monthlyBudgetUsd: 100_001 }).success).toBe(false);
   });
 
-  it('lists only rate limits and AI budgets as editable', () => {
+  it('lists only the rate limits that code reads as editable', () => {
+    expect(isEditableConfigKey('rate_limit.search')).toBe(true);
+    expect(isEditableConfigKey('rate_limit.card_generation')).toBe(true);
     expect(isEditableConfigKey('rate_limit.login')).toBe(true);
-    expect(isEditableConfigKey('rate_limit.ai')).toBe(true);
-    expect(isEditableConfigKey('ai.use_case.translation')).toBe(true);
+    expect(isEditableConfigKey('rate_limit.ai')).toBe(false);
+    expect(isEditableConfigKey('rate_limit.ingestion')).toBe(false);
     expect(isEditableConfigKey('rate_limit.unknown')).toBe(false);
     expect(isEditableConfigKey('ai.use_case.unknown')).toBe(false);
+    expect(isEditableConfigKey('ai.use_case.translation')).toBe(false);
     expect(isEditableConfigKey('workflow.transition_policy')).toBe(false);
     expect(isEditableConfigKey('retention.outbox')).toBe(false);
     expect(isEditableConfigKey('reading.words_per_minute')).toBe(false);

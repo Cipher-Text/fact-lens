@@ -94,6 +94,26 @@ describe.skipIf(!adminUrl)('card requests and templates (database)', () => {
       expect(res.status).toBe(403);
     });
 
+    it('counts requests against rate_limit.card_generation and refuses the one over it', async () => {
+      if (!t.redis) return; // the limit needs Redis (TEST_REDIS_URL); without it nothing is limited
+      await setFlag(true);
+      await t.db.pool.query(
+        `UPDATE configuration SET value = '{"limit":1,"windowSeconds":60}'::jsonb WHERE key = 'rate_limit.card_generation' AND scope = 'global'`);
+      try {
+        const sub = `limited-${++n}`;
+        const newsId = await newsWithTitle();
+        const first = await t.call({ method: 'POST', url: `/news/${newsId}/cards`, roles: ['reporter'], sub, body: requestBody(await activeTemplate(), await socialPhoto()) });
+        expect(first.status).toBe(201);
+        const second = await t.call({ method: 'POST', url: `/news/${newsId}/cards`, roles: ['reporter'], sub, body: requestBody(await activeTemplate(), await socialPhoto()) });
+        expect(second.status).toBe(429);
+        const count = await t.db.pool.query(`SELECT count(*) FROM generated_card WHERE news_id = $1`, [newsId]);
+        expect(Number(count.rows[0].count)).toBe(1);
+      } finally {
+        await t.db.pool.query(
+          `UPDATE configuration SET value = '{"limit":20,"windowSeconds":60}'::jsonb WHERE key = 'rate_limit.card_generation' AND scope = 'global'`);
+      }
+    });
+
     it('lists the cards of a news item with their render status', async () => {
       await setFlag(true);
       const newsId = await newsWithTitle();
