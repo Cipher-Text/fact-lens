@@ -58,6 +58,19 @@ D1 and the decisions run first. D2 needs D1. D3 and D5 can run in parallel with 
 - The API should not be reachable from the internet except through the public site or the newsroom. Behind them, set `TRUST_PROXY=true` on the API and `SITE_TRUST_PROXY=true` on the site (only behind one proxy that appends to `X-Forwarded-For`); set `NEWSROOM_TRUST_PROXY=true` on the newsroom when it sits behind one (ADR-048, ADR-050). Without these, poll votes, view counts and search share one address, and every editor's sign-in shares the newsroom's limit.
 - Before launch: the external security review, and the full common-password list (docs/plans/auth-in-app.md, A8).
 
+## Deployment model (decided 30 Nov 2026, ADR-072)
+
+This supersedes the staging-first wording in the tasks above where they differ.
+
+- **One environment and one branch.** Production only, from `main`. The staging stack in `deploy/staging/` becomes the production stack; a separate staging host is not planned.
+- **Images from Docker Hub.** CI builds `factlens-api`, `factlens-worker`, `factlens-web` and `factlens-newsroom` on `main`, after the tests, and pushes each to Docker Hub, in the private `factlens` namespace (`factlens/factlens-api` and so on), tagged with the commit SHA. The VM never builds images. Compose pulls the pinned tags instead of building them (`build:` is removed from the production file).
+- **One deploy script.** `deploy.sh` on the VM takes a SHA, pulls those images, runs the release step (migrations, exit 0 required), starts the services, waits for their health checks, and records the SHA it ran. Rolling back is the same script with the previous SHA.
+- **Configuration.** `.env.prod` on the VM, never in git or an image. The D3 guard needs each service to see only its own variables, so `deploy.sh` writes each service's env file from `.env.prod`. A single file loaded by every container would defeat that guard.
+- **Domains.** `ciphertextlabs.com` subdomains until the product is ready. Changing to the real domain means changing `.env.prod` and DNS, and then re-issuing the certificate.
+- **Legacy site.** The old cipher-press site is served from a legacy subdomain for a limited number of days after cutover. Its addresses redirect to the new site once the redirect decision is made.
+
+Decided: the Docker Hub namespace is `factlens`, and its repositories are private. Still to decide: the legacy subdomain's name and how many days it stays up; and whether `deploy/staging/` is renamed to `deploy/` (cosmetic).
+
 ## Status
 
 - **D1 (Dockerfiles): committed (`f46d2db`), pushed.** `.dockerignore`, `apps/api/Dockerfile`, `apps/worker/Dockerfile`, `apps/web/Dockerfile`. Checks in `docs/plans/deployment/results/D1.txt`. Node 24 (not the Node 22 in the table above) because the API needs `node:crypto` argon2 (Node 24.7+).
