@@ -28,6 +28,7 @@ Each task in a plan is one of: `pending`, `in progress`, `in review`, `merged`, 
 | [social-distribution](./social-distribution.md) | Draft: Facebook Page first; decisions 1 to 5 open, nothing built |
 | [runtime-configuration](./runtime-configuration.md) | R1 to R6 built and committed (ADR-067); R7 (retention) waits on open questions 4, 9 and 10 |
 | [ai-providers](./ai-providers.md) | Draft: ChatGPT, Claude, Gemini and DeepSeek behind one gateway; decisions 1 to 6 open, nothing built |
+| [advertising](./advertising.md) | Draft: Epic G. Tables and contracts exist; no endpoints or screens. Decisions 1 to 7 open, decision 2 needs the ADR-065 legal review |
 
 Add a row when a plan is written. Update its status after each merge, and update `docs/22-implementation-status.md` when what is built changes.
 
