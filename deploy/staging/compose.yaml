@@ -1,6 +1,6 @@
 # Single-host stack for staging and production (D6, docs/plans/deployment.md). Run from this folder:
 #   docker compose up -d --build        (the release step runs first, and the API waits for it)
-# Only Caddy publishes ports (80, 443). PostgreSQL, Redis, the API and the worker are reachable on the compose network only.
+# Only nginx publishes ports (80, 443). PostgreSQL, Redis, the API and the worker are reachable on the compose network only.
 # Secrets come from env/*.env (never in git; see env/*.env.example). SITE_HOST and NEWSROOM_HOST come from .env here.
 name: factlens-staging
 
@@ -89,18 +89,27 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  caddy:
-    image: caddy:2
+  # The only published proxy (TLS and routing). The template is chosen by NGINX_TEMPLATE in .env:
+  # bootstrap.conf.template before the certificate exists, site.conf.template after (default).
+  nginx:
+    image: nginx:1.27-alpine
     ports:
       - "80:80"
       - "443:443"
     environment:
       SITE_HOST: ${SITE_HOST:?set SITE_HOST in deploy/staging/.env}
       NEWSROOM_HOST: ${NEWSROOM_HOST:?set NEWSROOM_HOST in deploy/staging/.env}
+      # Only these two names are filled into the template; nginx's own $variables are left alone.
+      NGINX_ENVSUBST_FILTER: "^(SITE_HOST|NEWSROOM_HOST)$$"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
+      - ./nginx/${NGINX_TEMPLATE:-site.conf.template}:/etc/nginx/templates/default.conf.template:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme-webroot:/var/www/certbot:ro
+    # Reloads every 12 hours so a renewed certificate is picked up without a restart.
+    command:
+      - /bin/sh
+      - -c
+      - "(while :; do sleep 12h; nginx -s reload; done) & exec nginx -g 'daemon off;'"
     depends_on:
       web:
         condition: service_healthy
@@ -108,7 +117,19 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Certificate issuance is run by hand once (runbook); this service renews it twice a day when due.
+  certbot:
+    image: certbot/certbot:latest
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme-webroot:/var/www/certbot
+    restart: unless-stopped
+
 volumes:
   pg-data:
-  caddy-data:
-  caddy-config:
+  letsencrypt:
+  acme-webroot:

@@ -14,6 +14,7 @@ Use this for a new environment (staging first, then production) and after any ch
 ```bash
 cd deploy/staging
 cp .env.example .env                     # SITE_HOST and NEWSROOM_HOST
+echo 'NGINX_TEMPLATE=bootstrap.conf.template' >> .env   # first start only, removed in step 2b
 cp env/postgres.env.example env/postgres.env
 cp env/migrate.env.example env/migrate.env
 cp env/api.env.example env/api.env
@@ -44,9 +45,31 @@ docker compose up -d --build
 docker compose ps -a
 ```
 
-Expect: `migrate` exited with code 0, and `postgres`, `redis`, `api`, `worker`, `web`, `newsroom` healthy, `caddy` running. The API does not start until the migration step exits 0.
+Expect: `migrate` exited with code 0, and `postgres`, `redis`, `api`, `worker`, `web`, `newsroom` healthy, `nginx` and `certbot` running. The API does not start until the migration step exits 0. `nginx` serves plain HTTP until the certificate exists (step 2b).
 
 If `migrate` exited non-zero, read `docker compose logs migrate`. Do not start the API. Fix the cause, then run `docker compose up -d` again.
+
+## 2b. Certificate (once per environment)
+
+The DNS records for both hosts must already point at this host, and ports 80 and 443 must be reachable from the internet. Let's Encrypt checks the hosts over port 80.
+
+```bash
+docker compose run --rm --entrypoint certbot certbot certonly \
+  --webroot -w /var/www/certbot \
+  --cert-name factlens \
+  -d www.factlens.ciphertextlabs.com -d newsroom.factlens.ciphertextlabs.com \
+  --email <ops-address> --agree-tos --no-eff-email
+```
+
+Expect: the certificate is saved under `/etc/letsencrypt/live/factlens/`. Then switch nginx to the HTTPS config:
+
+```bash
+# remove the NGINX_TEMPLATE line from .env (the default is site.conf.template)
+sed -i '/^NGINX_TEMPLATE=/d' .env
+docker compose up -d nginx
+```
+
+The `certbot` service renews the certificate on its own twice a day when it is due, and `nginx` reloads every 12 hours to pick it up.
 
 ## 3. Reference data (once per environment, safe to repeat)
 

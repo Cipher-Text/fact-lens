@@ -1,0 +1,36 @@
+# First start only, before the certificate exists: plain HTTP for the ACME http-01 challenge and the sites.
+# Switch to site.conf.template after certbot succeeds (deployment/runbook-smoke.md, step 1b).
+
+server {
+    listen 80;
+    server_name ${SITE_HOST};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        proxy_pass http://web:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 80;
+    server_name ${NEWSROOM_HOST};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    client_max_body_size 12m;
+
+    location / {
+        proxy_pass http://newsroom:3100;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
