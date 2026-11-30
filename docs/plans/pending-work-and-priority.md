@@ -61,7 +61,7 @@ The review's findings are fixed and pushed (ADR-052 to ADR-060). The 503 refusal
 
 ## Committed scope after launch
 
-23. **Advertising (Epic G).** Built for the API, the site slots and a newsroom screen (ADR-070, [plan](./advertising.md)); the site shows live ads with the placeholder as fallback. Not built: impression and click counts, which need item 4 (the legal review under ADR-065), editing campaigns and ads from the screen, and billing.
+23. **Advertising (Epic G).** Built for the API, the site slots and a newsroom screen (ADR-070, [plan](./advertising.md)); the site shows live ads with the placeholder as fallback. Not built: impression and click counts, which need item 4 (the legal review under ADR-065), and billing. The screen edits every advertising entity, but it has no category picker for ads yet.
 24. **Newsletter with double opt-in.** Needs the email sender (item 33) and the consent decision (item 4).
 25. **Analytics consent and GA4.** Needs item 4.
 26. **Newsroom screens.** Calendar (still a placeholder), revision comparison, configuration screen.

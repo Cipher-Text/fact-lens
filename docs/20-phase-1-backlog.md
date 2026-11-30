@@ -54,7 +54,7 @@ This is a capability backlog, not an estimate. Each item is tagged with where it
 - Ad serving and HMAC-signed redirect endpoints with strict target-URL validation and abuse controls. *Built (ADR-070): `GET /public/ads/:placementKey`, `GET /ads/go` with a signed link, target read from the database, `rate_limit.ad_redirect` per address, fail-closed without Redis.*
 - Weighted/device/locale/category targeting rules. *Built: weighted choice among live ads; a reader who gives no device, locale or category sees only ads that do not target it.*
 - IP-hashed ad-event tracking with a reviewed retention policy (see [open questions](./19-open-questions.md)). *Not built, by decision (ADR-070): no impression or click counts until the legal review (ADR-065) sets a period.*
-- Newsroom admin screens for campaign/placement management, gated by an `ads.manage` capability. *Built for creating advertisers, campaigns and ads, editing advertisers and placements. Editing campaigns and ads from the screen is not built yet.*
+- Newsroom admin screens for campaign/placement management, gated by an `ads.manage` capability. *Built: the Advertising page creates and edits advertisers, campaigns, placements and ads. Ads are edited without a category picker, so their categories are kept as they are.*
 - Site slots show the live ad, with the placeholder as fallback (G7). *Built. Ads are not targeted by device on the site yet, because the server does not know the device.*
 
 ## Recommended sequence

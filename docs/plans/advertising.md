@@ -1,6 +1,6 @@
 # Plan: advertising (Epic G)
 
-Status: **G1 to G4 committed (`f59661c`), G6 and G7 committed (`0bf0f6a`). G8: the chain is checked by the API and site test suites; the staging check waits for a staging host, and the docs are updated.** G6 covers creating advertisers, campaigns and ads, and editing advertisers and placements; campaign and ad edits from the screen are not built yet (the admin API supports them). Advertiser editing was added after G8 (`24c3f4e`). The recommended defaults were used for decisions 1 to 7 (recorded in ADR-070). G5 (event capture) is removed: ADR-070 keeps no counts until the legal review under ADR-065 sets a period. Per-task specs are in `docs/plans/advertising/`.
+Status: **G1 to G4 committed (`f59661c`), G6 and G7 committed (`0bf0f6a`). G8: the chain is checked by the API and site test suites; the staging check waits for a staging host, and the docs are updated.** G6 covers the newsroom Advertising page: creating and editing advertisers, campaigns, placements and ads. Advertiser editing (`24c3f4e`), campaign editing (`4884856`) and ad editing (`d4fa006`) came after G8. The screen has no category picker for ads yet, so their categories are kept as they are. The recommended defaults were used for decisions 1 to 7 (recorded in ADR-070). G5 (event capture) is removed: ADR-070 keeps no counts until the legal review under ADR-065 sets a period. Per-task specs are in `docs/plans/advertising/`.
 
 ## Goal
 
