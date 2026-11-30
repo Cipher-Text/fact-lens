@@ -18,6 +18,7 @@ export const navItems: readonly NavItem[] = [
   { href: '/taxonomy', label: 'Sections, regions and tags', anyOf: ['taxonomy.manage'] },
   { href: '/calendar', label: 'Publishing calendar', anyOf: ['news.publish'] },
   { href: '/config', label: 'Configuration', anyOf: ['config.manage'] },
+  { href: '/advertising', label: 'Advertising', anyOf: ['ads.manage'] },
 ];
 
 export const visibleNav = (principal: Principal): NavItem[] =>

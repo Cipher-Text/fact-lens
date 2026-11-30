@@ -2,6 +2,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// AdSlot reads the live ad on the server; these view tests render synchronously, so they show the placeholder.
+// AdSlot's own tests cover the live path.
+vi.mock("@/components/ads/AdSlot", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/components/ads/AdSlot")>();
+  return { ...mod, AdSlot: mod.AdSlotPlaceholder };
+});
+
 import {
   getHomepage,
   getPoll,

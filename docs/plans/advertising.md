@@ -1,6 +1,6 @@
 # Plan: advertising (Epic G)
 
-Status: **G1 to G4 built, not committed; G6 to G8 not started.** The recommended defaults were used for decisions 1 to 7 (recorded in ADR-070). G5 (event capture) is removed: ADR-070 keeps no counts until the legal review under ADR-065 sets a period. Per-task specs are in `docs/plans/advertising/`.
+Status: **G1 to G4 committed (`f59661c`); G6 and G7 built, not committed; G8 (end-to-end check, docs) not started.** G6 covers create and edit of placements; advertiser, campaign and ad edits from the screen are not built yet, only creation and the admin API. The recommended defaults were used for decisions 1 to 7 (recorded in ADR-070). G5 (event capture) is removed: ADR-070 keeps no counts until the legal review under ADR-065 sets a period. Per-task specs are in `docs/plans/advertising/`.
 
 ## Goal
 

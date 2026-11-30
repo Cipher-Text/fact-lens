@@ -1,5 +1,8 @@
+import { adSelectionSchema, type AdSelection } from "@fact-lens/contracts";
+
 import { getAd, type AdSlotId, type Lang } from "@/content";
 import type { Dictionary } from "@/i18n";
+import { apiGet, apiLocale } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 export type AdSlotVariant = "top" | "band" | "inset" | "rail" | "inline";
@@ -46,7 +49,7 @@ const tiers: Record<
 // box, shown whenever the rail is a column beside the wrapper: from 1024, as WithRail
 // (LAY-05), on every page (tajmin, 4 Nov 2026; was from 1280, DR-245). `ad-row` and
 // `ad-inset` come from layout.css.
-const rowClass: Record<AdSlotVariant, string> = {
+export const rowClass: Record<AdSlotVariant, string> = {
   top: "ad-row",
   band: "ad-row",
   inset: "ad-inset",
@@ -55,7 +58,7 @@ const rowClass: Record<AdSlotVariant, string> = {
 };
 
 // The reserved creative box (LAY-10, LAY-19): sizes from the --ad-* tokens in px.
-const boxClass: Record<AdSlotVariant, string> = {
+export const boxClass: Record<AdSlotVariant, string> = {
   top: "w-(--ad-top-w) max-w-full h-(--ad-top-h)",
   band: "w-full h-(--ad-band-h)",
   inset: "w-(--ad-inset-w) max-w-full h-(--ad-inset-h)",
@@ -77,7 +80,59 @@ type AdSlotProps = {
  * current tier. Only `top` loads at once; the others are lazy (9.1). Not a landmark: a
  * div with no aria-label; the visible label names the slot and is not hidden (DR-266).
  */
-export function AdSlot({ variant, lang, strings }: AdSlotProps) {
+/**
+ * The ad the API picks for this placement (ADR-070), or null. Any failure (no API, flag off, no live ad) gives null,
+ * so the placeholder shows, as it did before the ads module existed.
+ */
+async function liveAd(slot: AdSlotId, lang: Lang): Promise<AdSelection["ad"]> {
+  try {
+    const { ad } = await apiGet(`/public/ads/${slot}?locale=${apiLocale(lang)}`, adSelectionSchema);
+    return ad;
+  } catch {
+    return null;
+  }
+}
+
+export async function AdSlot({ variant, lang, strings }: AdSlotProps) {
+  const { slot, sources, fallback } = tiers[variant];
+  const live = await liveAd(slot, lang);
+  if (live) {
+    return (
+      <div
+        data-ad-slot={variant === "inline" ? "ad-inline" : slot}
+        data-ad-live=""
+        className={cn(rowClass[variant], "bg-surface-alt")}
+      >
+        <p className="flex min-h-(--ad-label) items-center font-ui text-xs leading-tight font-semibold text-ink-muted">
+          {strings.label}
+        </p>
+        <div className={cn("flex justify-center", boxClass[variant])}>
+          <a
+            href={live.clickUrl}
+            target={live.openInNewTab ? "_blank" : undefined}
+            rel="sponsored noopener"
+            className="flex max-h-full max-w-full items-center justify-center"
+          >
+            <img
+              src={live.imageUrl}
+              alt={live.title}
+              loading={variant === "top" ? "eager" : "lazy"}
+              decoding="async"
+              className="block max-h-full max-w-full object-contain"
+            />
+          </a>
+        </div>
+      </div>
+    );
+  }
+  return AdSlotPlaceholder({ variant, lang, strings });
+}
+
+/**
+ * The placeholder: the mock creative for the slot, sized by the tiers. Synchronous, so the page views can be rendered
+ * in tests without the API; `AdSlot` falls back to it.
+ */
+export function AdSlotPlaceholder({ variant, lang, strings }: AdSlotProps) {
   const { slot, sources, fallback } = tiers[variant];
   const ad = getAd(slot, lang);
   const bySize = new Map(
