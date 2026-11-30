@@ -5,7 +5,7 @@ Use this for a new environment (staging first, then production) and after any ch
 ## 0. Before you start (blocked items are marked)
 
 - A host with Docker Compose v2, ports 80 and 443 open to the internet. **Not yet chosen** (deployment.md, decision 1).
-- DNS A records for the site and the newsroom pointing at the host. **Hostnames not yet chosen** (decision 2).
+- DNS A records for the site, the newsroom and the API (`www.factlens.ciphertextlabs.com`, `newsroom.factlens.ciphertextlabs.com`, `api.factlens.ciphertextlabs.com`) pointing at the host. Hostnames decided (deployment.md, decision 2); the DNS records are still to be created.
 - A Cloudflare R2 bucket and an access key pair (`S3_*` in `env/api.env`).
 - The site renders on request (decision made): its image builds with the real internal `FACTLENS_API_URL` (`http://api:4000`), so no API call happens at build time.
 
