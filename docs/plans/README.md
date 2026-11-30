@@ -21,12 +21,13 @@ Each task in a plan is one of: `pending`, `in progress`, `in review`, `merged`, 
 | [test-reliability](./test-reliability.md) | Done: runs are serial (ADR-038) |
 | [public-site-api](./public-site-api.md) | Done (the unavailable page answers 503; open question 30 resolved) |
 | [auth-in-app](./auth-in-app.md) | Built (A0 to A8): accounts, passwords, MFA and sessions inside the backend; the external security review is open |
-| [deployment](./deployment.md) | D1 to D7 built and committed (locally verified); awaiting a staging host and domains (decisions 1 and 2) and the first real run of the smoke runbook |
+| [deployment](./deployment.md) | D1 to D7 built and committed; hostnames and proxy decided (nginx, ADR-066); awaiting the staging host and DNS records and the first real run of the smoke runbook |
 | [product/read-next](./product/read-next.md) | Built: RN1 to RN5 committed; English and Bangla manual checks passed |
 | [product/T10-reading-time](./product/T10-reading-time.md) | Built: steps 1 to 5 committed |
 | [card-duplicate-renders](./card-duplicate-renders.md) | Done: migration and upload change merged (ADR-036) |
 | [social-distribution](./social-distribution.md) | Draft: Facebook Page first; decisions 1 to 5 open, nothing built |
-| [runtime-configuration](./runtime-configuration.md) | Draft: closes the gaps in doc 21 (editable values, unread limits and flags); decisions 1 to 3 open |
+| [runtime-configuration](./runtime-configuration.md) | R1 to R6 built and committed (ADR-067); R7 (retention) waits on open questions 4, 9 and 10 |
+| [ai-providers](./ai-providers.md) | Draft: ChatGPT, Claude, Gemini and DeepSeek behind one gateway; decisions 1 to 6 open, nothing built |
 
 Add a row when a plan is written. Update its status after each merge, and update `docs/22-implementation-status.md` when what is built changes.
 

@@ -79,6 +79,8 @@ docker compose run --rm migrate node dist/seed/run.js
 
 This seeds desks, categories, default configuration, feature flags and the imported cipher-press articles. It needs `DATABASE_URL` only. Expect exit 0.
 
+Every feature flag starts off. If the release should have AI suggestions or RSS feed scanning, turn `ai.assist` and `ingestion.rss` on in the Configuration screen after the first administrator signs in (step 4), and record who did it and why. The seed does not overwrite a flag that is already set.
+
 ## 4. First administrator (once per environment)
 
 ```bash

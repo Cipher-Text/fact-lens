@@ -1,6 +1,8 @@
 # Plan: runtime configuration (make the editorial settings changeable without a deploy)
 
-Status: **R1 to R6 done, not committed (R7 waits on the retention decisions).** The editable set is the limits that code reads, `config.manage` for all, and the sign-in floor is 20 attempts a minute: all recommended defaults, not explicit answers. The design is in [doc 21](../21-configuration-and-feature-flags.md).
+Status: **R1 to R6 built and committed (`5f470bb`, `da5ebf6`, `5a2d069`). R7 waits on the retention decisions.** The editable set is the limits that code reads, `config.manage` for all, and the sign-in floor is 20 attempts a minute: all recommended defaults, not explicit answers. Recorded in [ADR-067](../17-architecture-decisions.md). The design is in [doc 21](../21-configuration-and-feature-flags.md).
+
+The gaps listed below are the state before this plan, kept for the record. Each is closed by the task named in brackets.
 
 ## Goal
 
@@ -9,10 +11,10 @@ Every value that doc 21 puts in tier 3 (editorial and runtime) can be read and c
 ## Current state (from `docs/22-implementation-status.md` and the code)
 
 - **Built:** the `configuration` and `feature_flag` tables, value schemas per key in `packages/contracts`, and a Configuration screen that edits feature flags and languages only (`config.manage`, MFA, reason, audit).
-- **Gap 1, no way to edit most values.** Editing configuration values has no endpoint or screen. Only `workflow.transition_policy` is seeded and used.
-- **Gap 2, seeded but unread.** Nine `rate_limit.*` rows and six `ai.use_case.*` rows exist. Search, the view beacon and uploads read their limits. The other limits and the AI budgets are not read.
-- **Gap 3, hard-coded.** Sign-in uses a fixed 20 attempts a minute per address in code. `rate_limit.login` exists but is not read.
-- **Gap 4, flags not wired.** Eleven feature flags exist, all off. Only `analytics.news_views` and `cards.generation` are read.
+- **Gap 1, no way to edit most values** [R2, R5]. Closed: `GET` and `PUT /config/values/:key` and the Limits panel.
+- **Gap 2, seeded but unread** [R3]. Closed for the five limits code reads. The other four limits and the six AI budgets are not editable until their features read them.
+- **Gap 3, hard-coded** [R4]. Closed: sign-in reads `rate_limit.login` under the 20-a-minute floor.
+- **Gap 4, flags not wired** [R6]. Closed for `ai.assist` and `ingestion.rss`. Seven flags have no feature yet and are labelled on the Configuration screen.
 - **Gap 5, retention.** No `retention.*` rows exist; the policies are open (open questions 4, 9, 10).
 - **Not a gap (keep):** deployment settings in `packages/config` (tier 2) are environment variables by design. The poll vote rule and the domain invariants stay in code.
 
@@ -20,7 +22,7 @@ Every value that doc 21 puts in tier 3 (editorial and runtime) can be read and c
 
 1. **Which tier-3 values editors may change.** Recommended: rate limits, AI budgets and use-case providers, retention (once decided), and the existing flags. Not the poll vote rule or any domain invariant (doc 21 says these stay code).
 2. **Who may change what.** Recommended: one capability `config.manage` for all tier-3 edits, as now. A second, narrower capability for AI budgets is a later step if ops needs it.
-3. **Sign-in limit.** Recommended: move the 20-a-minute limit to `rate_limit.login` (so ops can tighten it during an attack) with a floor in code, so no setting can switch sign-in protection off. Confirm the floor value.
+3. **Sign-in limit.** Recommended: move the 20-a-minute limit to `rate_limit.login` (so ops can tighten it during an attack) with a floor in code, so no setting can switch sign-in protection off. Confirm the floor value. (Built with 20 a minute, the value the code enforced before; see R4.)
 
 ## Design
 

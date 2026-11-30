@@ -16,6 +16,8 @@ Status as of commit `928c684` (pushed to `origin/main`). Each item says what is 
 - Newsroom quick sign-in for development: one seeded account per role, one click each (`DEV_QUICK_LOGIN`, ADR-064).
 - Item 21 (part): dependency and secret scanning run in CI, and the public site sends security headers (ADR-061, ADR-062). Both apps moved to Next.js 16.4.6 after two critical advisories.
 - Architecture review (see the section below): all findings are fixed and pushed, from ADR-052 to ADR-060.
+- Runtime configuration (R1 to R6, ADR-067): the limits code reads can be changed from the newsroom with a reason, a version check and an audit row; sign-in reads its limit under a 20-a-minute floor; `ai.assist` and `ingestion.rss` gate their features, and feature flags with no feature are labelled.
+- Deployment D1 to D7 are committed, the public proxy is nginx with certbot (ADR-066), and the staging hostnames are decided (`*.factlens.ciphertextlabs.com`).
 
 ## Architecture review: all findings addressed
 
@@ -50,10 +52,10 @@ The review's findings are fixed and pushed (ADR-052 to ADR-060). The 503 refusal
 ## Before launch
 
 16. **Browser tests in CI.** Done for `apps/web`: Chromium only, against the dev server. WebKit is not in CI yet, and the newsroom has no browser tests.
-17. **Rate limits.** Enforced: uploads (per account, ADR-052), search, the view counter and sign-in. Readers go through during a Redis outage and sign-in and uploads are refused (ADR-058). Still unread, each waiting for its endpoint: `rate_limit.ad_redirect` (no ad redirect endpoint until the advertising module exists), `ingestion`, `newsletter_subscribe`, `card_generation` and `ai`. `rate_limit.login` is unread too: sign-in uses its own built-in limit. Each unread row is enforced with its endpoint or removed.
+17. **Rate limits.** Enforced: uploads (per account, ADR-052), search, the view counter, card requests (per account) and sign-in (the row `rate_limit.login`, with its floor; ADR-067). Readers go through during a Redis outage and sign-in and uploads are refused (ADR-058). Not read yet, so not editable: `rate_limit.ad_redirect` (waits for the advertising module), `ingestion`, `newsletter_subscribe` and `ai` (waits for the AI gateway, see [ai-providers](./ai-providers.md)). Each unread row is enforced with its endpoint or removed.
 18. **Search without Redis.** Done (see above).
 19. **Observability (Epic E).** Metrics, tracing, Sentry and dashboards. Dead-letter alerting waits for this (ADR-053).
-20. **Delivery.** D1 to D7 are built (images, CI image job, environment guard, health probes, release step, staging stack, backups; see [deployment.md](./deployment.md)). Open: a staging host (domains decided: subdomains of ciphertextlabs.com, decision 2), the first real run of the smoke runbook, real R2 and its lifecycle rule, the nightly cron on a host, and a production host.
+20. **Delivery.** D1 to D7 are built (images, CI image job, environment guard, health probes, release step, staging stack, backups; see [deployment.md](./deployment.md)). The proxy is nginx with certbot (ADR-066). Open: a staging host and its DNS records (hostnames decided: subdomains of ciphertextlabs.com, decision 2), the first real run of the smoke runbook, real R2 and its lifecycle rule, the nightly cron on a host, and a production host.
 21. **Security.** Dependency and secret scanning are in CI (ADR-061), and the public site sends security headers (ADR-062). Still open: a nonce-based script policy for the public site (it needs the proxy and the browser suite), and an external review of sign-in.
 22. **`SITE_TRUST_PROXY` config location.** Done (see above).
 
@@ -69,7 +71,7 @@ The review's findings are fixed and pushed (ADR-052 to ADR-060). The 503 refusal
 
 ## Later
 
-29. **AI Gateway and classification.** Needs the rewrite-threshold policy (Q11).
+29. **AI Gateway and classification.** The gateway and its four providers (ChatGPT, Claude, Gemini, DeepSeek) are planned in [ai-providers](./ai-providers.md), with six decisions open. Classification needs the rewrite-threshold policy (Q11).
 30. **More ingestion connectors.** Needs the source policy (Q4).
 31. **Social distribution.** Needs the channel decision (Q8).
 32. **Phase 7** (entities, claims, OpenSearch). Needs measured demand.

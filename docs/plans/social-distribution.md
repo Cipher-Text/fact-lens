@@ -46,7 +46,7 @@ Source of the design: [docs/16, Phase 6](../16-implementation-roadmap.md) and [d
 
 Critical (Claude): the migration, the contracts, the API endpoints and capability, the rights check, the worker boundary and the secret handling. Normal (Codex): the Graph client and its tests against recorded responses, the metrics job, and the newsroom panel.
 
-- **T0 (Claude):** answer decisions 1 to 5. Write ADR-067 (social posting goes through the worker and the API, with no other path) and the retention note for insights.
+- **T0 (Claude):** answer decisions 1 to 5. Write ADR-068 (social posting goes through the worker and the API, with no other path) and the retention note for insights.
 - **T1 (Claude, alone):** migration for `social_post` and `social_post_metric_daily`. Needs `TEST_DATABASE_URL`.
 - **T2 (Claude):** contracts (both jobs, the outbox event), and the config entries for the Page id and the token. Must pass before anything below.
 - **T3 (Claude):** API endpoints, capability, rights check, audit, outbox. Tests for the duplicate click and for a card whose rights forbid social.
