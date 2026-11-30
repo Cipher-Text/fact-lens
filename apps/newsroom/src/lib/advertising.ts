@@ -78,3 +78,11 @@ export const optionalText = (value: FormDataEntryValue | null): string | null =>
   const text = String(value ?? '').trim();
   return text ? text : null;
 };
+
+/** An ISO instant as a datetime-local value in the browser's zone, the inverse of localToIso. */
+export function isoToLocal(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookableImages, localToIso, optionalText } from './advertising';
+import { bookableImages, isoToLocal, localToIso, optionalText } from './advertising';
 
 describe('advertising form helpers (G6)', () => {
   it('offers only ready images cleared for the web, as the API will accept them', () => {
@@ -15,6 +15,12 @@ describe('advertising form helpers (G6)', () => {
     expect(localToIso('')).toBeNull();
     expect(localToIso(null)).toBeNull();
     expect(localToIso('2027-01-10T09:30')).toBe(new Date('2027-01-10T09:30').toISOString());
+  });
+
+  it('round-trips a datetime-local value through ISO, and leaves an empty one empty', () => {
+    expect(isoToLocal(null)).toBe('');
+    const local = '2027-03-05T14:45';
+    expect(isoToLocal(localToIso(local))).toBe(local);
   });
 
   it('keeps optional text as null when it is blank', () => {

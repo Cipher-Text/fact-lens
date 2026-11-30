@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { bff } from '@/lib/client';
 import { submitWith } from '@/lib/form';
-import { localToIso, optionalText, type AdView, type AdvertiserView, type BookableImage, type CampaignView, type PlacementView } from '@/lib/advertising';
+import { isoToLocal, localToIso, optionalText, type AdView, type AdvertiserView, type BookableImage, type CampaignView, type PlacementView } from '@/lib/advertising';
 import { buttonClass, Empty, Field, inputClass, Notice, Panel } from './ui';
 
 type Failure = { message: string; issues: string[] } | null;
@@ -52,8 +52,8 @@ export function AdvertisingEditor({ advertisers, campaigns, placements, ads, ima
       </Panel>
       <Panel title="Campaigns" id="adv-campaigns-h">
         {campaigns.length === 0 ? <Empty>No campaigns yet.</Empty> : (
-          <ul className="space-y-1 text-sm">
-            {campaigns.map((c) => <li key={c.id}>{c.name} <span className="text-muted">({c.status})</span></li>)}
+          <ul className="space-y-3">
+            {campaigns.map((c) => <CampaignEditor key={c.id} campaign={c} advertisers={advertisers} />)}
           </ul>
         )}
         <CampaignForm advertisers={advertisers} />
@@ -140,6 +140,56 @@ function AdvertiserForm() {
       <div className="flex items-end"><button type="submit" disabled={pending} className={buttonClass('primary')}>Add advertiser</button></div>
       {error ? <div className="sm:col-span-2"><Notice kind="error" message={error.message} issues={error.issues} /></div> : null}
     </form>
+  );
+}
+
+/** One campaign: its advertiser, status, dates and budget. Saved with the version it was opened at. */
+function CampaignEditor({ campaign, advertisers }: { campaign: CampaignView; advertisers: AdvertiserView[] }) {
+  const { error, pending, run } = useWrite();
+  const save = (form: FormData) => {
+    const budget = String(form.get('budget') ?? '').trim();
+    run('PUT', `ads/campaigns/${campaign.id}`, {
+      advertiserId: String(form.get('advertiserId') ?? ''),
+      name: String(form.get('name') ?? ''),
+      status: String(form.get('status') ?? 'draft'),
+      startAt: localToIso(form.get('startAt')),
+      endAt: localToIso(form.get('endAt')),
+      budget: budget ? Number(budget) : null,
+      expectedVersion: campaign.version,
+      reason: String(form.get('reason') ?? ''),
+    }, () => undefined);
+  };
+  return (
+    <li className="rounded-lg border border-line bg-panel p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+        <span className="font-medium">{campaign.name}</span>
+        <code className="text-xs text-muted">version {campaign.version}</code>
+      </div>
+      <form className={formClass} onSubmit={submitWith(save)}>
+        <Field label="Advertiser">
+          <select name="advertiserId" required defaultValue={campaign.advertiserId} className={inputClass}>
+            {advertisers.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Campaign name"><input name="name" required defaultValue={campaign.name} maxLength={200} className={inputClass} /></Field>
+        <Field label="Status">
+          <select name="status" defaultValue={campaign.status} className={inputClass}>
+            <option value="draft">Draft</option>
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+            <option value="ended">Ended</option>
+          </select>
+        </Field>
+        <Field label="Budget (for the record, not enforced)">
+          <input name="budget" type="number" min={0} step="0.01" defaultValue={campaign.budget ?? ''} className={inputClass} />
+        </Field>
+        <Field label="Starts"><input name="startAt" type="datetime-local" defaultValue={isoToLocal(campaign.startAt)} className={inputClass} /></Field>
+        <Field label="Ends"><input name="endAt" type="datetime-local" defaultValue={isoToLocal(campaign.endAt)} className={inputClass} /></Field>
+        <Field label="Reason"><input name="reason" required minLength={3} maxLength={500} className={inputClass} /></Field>
+        <div className="flex items-end"><button type="submit" disabled={pending} className={buttonClass('primary')}>Save campaign</button></div>
+        {error ? <div className="sm:col-span-2"><Notice kind="error" message={error.message} issues={error.issues} /></div> : null}
+      </form>
+    </li>
   );
 }
 
