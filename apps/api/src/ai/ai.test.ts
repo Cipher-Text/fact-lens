@@ -71,12 +71,34 @@ describe('GeminiService', () => {
 });
 
 const adminUrl = process.env.TEST_DATABASE_URL;
+const setAiAssist = (app: Awaited<ReturnType<typeof startTestApp>>, enabled: boolean) =>
+  app.db.pool.query(
+    `INSERT INTO feature_flag (key, enabled, description, updated_by) VALUES ('ai.assist', $1, 'test', 'test')
+     ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled`,
+    [enabled],
+  );
+
 describe.skipIf(!adminUrl)('POST /ai/news-suggest (database)', () => {
   let t: Awaited<ReturnType<typeof startTestApp>>;
   beforeAll(async () => {
     t = await startTestApp(adminUrl!, { gemini: { apiKey: 'k', model: 'm', fetch: answer(good) } });
+    await setAiAssist(t, true);
   });
   afterAll(() => t?.close());
+
+  it('refuses both AI endpoints while ai.assist is off, and sends nothing outside', async () => {
+    await setAiAssist(t, false);
+    try {
+      const text = 'Heavy rain flooded Feni on Monday and thousands left their homes.';
+      const suggest = await t.call({ method: 'POST', url: '/ai/news-suggest', roles: ['reporter'], body: { locale: 'en', text } });
+      expect(suggest.status).toBe(409);
+      expect(suggest.body.error?.details?.reason ?? suggest.body.reason).toBe('ai_disabled');
+      const translate = await t.call({ method: 'POST', url: '/ai/news-translate', roles: ['reporter'], body: { fromLocale: 'en', toLocale: 'bn-BD', title: 'Flood', segments: ['One'] } });
+      expect(translate.status).toBe(409);
+    } finally {
+      await setAiAssist(t, true);
+    }
+  });
 
   it('needs news.edit, validates the text, returns a suggestion and audits the use', async () => {
     const text = 'Heavy rain flooded Feni on Monday and thousands left their homes.';
@@ -92,6 +114,7 @@ describe.skipIf(!adminUrl)('POST /ai/news-suggest (database)', () => {
   });
   it('POST /ai/news-translate needs news.edit, validates, and audits', async () => {
     const tt = await startTestApp(adminUrl!, { gemini: { apiKey: 'k', model: 'm', fetch: answer({ title: 'বন্যা', dek: '', seoTitle: '', seoDescription: '', segments: ['এক'] }) } });
+    await setAiAssist(tt, true);
     try {
       const body = { fromLocale: 'en', toLocale: 'bn-BD', title: 'Flood', segments: ['One'] };
       expect((await tt.call({ method: 'POST', url: '/ai/news-translate', roles: ['reader'], body })).status).toBeGreaterThanOrEqual(400);

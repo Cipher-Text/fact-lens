@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { featureFlagSchema, localeSchema, trendingTermsSchema } from '@fact-lens/contracts';
+import { configurationSchema, featureFlagSchema, localeSchema, trendingTermsSchema, wiredFeatureFlagKeys } from '@fact-lens/contracts';
 import { FlagToggle } from '@/components/NewsActions';
+import { RateLimitEditor } from '@/components/ConfigParts';
 import { LanguageManager } from '@/components/TaxonomyParts';
 import { TrendingTermsEditor } from '@/components/TrendingParts';
 import { AccessProblem, Badge, Empty, Panel } from '@/components/ui';
@@ -10,16 +11,19 @@ import { can } from '@/lib/nav';
 
 export const metadata = { title: 'Configuration' };
 
+const wired = new Set<string>(wiredFeatureFlagKeys);
+
 export default async function ConfigPage() {
   const principal = await getPrincipal();
   if (!can(principal, 'config.manage')) {
     return <Empty>You do not have permission to change configuration.</Empty>;
   }
-  let flags, locales, trending;
+  let flags, locales, trending, values;
   try {
-    [flags, locales] = await Promise.all([
+    [flags, locales, values] = await Promise.all([
       api('/config/flags', z.array(featureFlagSchema), { returnTo: '/config' }),
       api('/config/locales', z.array(localeSchema), { returnTo: '/config' }),
+      api('/config/values', z.array(configurationSchema), { returnTo: '/config' }),
     ]);
     const activeLocales = locales.filter((locale) => locale.active);
     trending = await Promise.all(activeLocales.map(async (locale) => ({
@@ -42,6 +46,20 @@ export default async function ConfigPage() {
           {trending.map(({ locale, data }) => <TrendingTermsEditor key={locale.code} locale={locale.code} label={locale.displayName} initialTerms={data.terms} />)}
         </div>
       </Panel>
+      <Panel title="Limits" id="limits-h">
+        <p className="mb-3 text-sm text-muted">
+          How many requests one address or account may make in a window. A change applies from the next request. Every change needs a reason and is recorded in the audit trail.
+          The AI budgets are not listed: the AI gateway does not read them yet.
+        </p>
+        <ul className="space-y-3">
+          {values.filter((v) => v.key.startsWith('rate_limit.')).map((v) => {
+            const value = v.value as { limit: number; windowSeconds: number };
+            return (
+              <RateLimitEditor key={v.key} configKey={v.key} version={v.version} limit={value.limit} windowSeconds={value.windowSeconds} />
+            );
+          })}
+        </ul>
+      </Panel>
       <Panel title="Site social links and contact" id="site-h">
         <p className="text-sm text-muted">
           The public site&apos;s social accounts and contact details are deployment settings, not something edited here. They come from the API&apos;s environment
@@ -62,6 +80,7 @@ export default async function ConfigPage() {
             </div>
             <p className="mt-1 text-sm text-muted">{f.description}</p>
             <p className="text-xs text-muted">Last changed {formatDateTime(f.updatedAt)}</p>
+            {wired.has(f.key) ? null : <p className="text-xs text-muted">No feature reads this flag yet. Turning it on changes nothing.</p>}
             <FlagToggle flagKey={f.key} enabled={f.enabled} />
           </li>
         ))}

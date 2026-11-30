@@ -147,8 +147,21 @@ describe.skipIf(!adminUrl)('feed jobs (database)', () => {
   beforeAll(async () => {
     db = await createTestDb(adminUrl!);
     feedId = (await db.pool.query(`INSERT INTO feed (name, url, canonical_url) VALUES ('F', 'https://feed.example/rss', 'https://feed.example/rss') RETURNING id`)).rows[0].id;
+    await db.pool.query(`INSERT INTO feature_flag (key, enabled, description, updated_by) VALUES ('ingestion.rss', true, 'test', 'test')`);
   });
   afterAll(() => db?.drop());
+
+  it('queues nothing while the ingestion.rss flag is off', async () => {
+    const queued: string[] = [];
+    const enqueue = async (r: { idempotencyKey: string }) => { queued.push(r.idempotencyKey); };
+    await db.pool.query(`UPDATE feature_flag SET enabled = false WHERE key = 'ingestion.rss'`);
+    try {
+      expect(await scanDueFeeds(db.pool, enqueue as never, silentLogger, new Date('2026-10-22T12:00:00Z'))).toBe(0);
+      expect(queued).toEqual([]);
+    } finally {
+      await db.pool.query(`UPDATE feature_flag SET enabled = true WHERE key = 'ingestion.rss'`);
+    }
+  });
 
   it('queues only active feeds that are due, once per window', async () => {
     const queued: string[] = [];

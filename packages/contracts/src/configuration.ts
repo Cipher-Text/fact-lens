@@ -178,6 +178,13 @@ export const featureFlagKeys = [
 ] as const;
 export type FeatureFlagKey = (typeof featureFlagKeys)[number];
 
+/**
+ * Flags that some code reads today. A flag with no reader turns nothing on or off, so the newsroom says so next to
+ * it (runtime-configuration plan, R6). The others have their feature still to build; each joins this list when its
+ * feature reads the flag.
+ */
+export const wiredFeatureFlagKeys = ['ai.assist', 'ingestion.rss', 'analytics.news_views', 'cards.generation'] as const satisfies readonly FeatureFlagKey[];
+
 export const featureFlagSchema = z.object({
   key: z.string(),
   enabled: z.boolean(),
