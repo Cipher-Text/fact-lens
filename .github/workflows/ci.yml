@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the images
         run: |
-          for svc in api worker web; do
+          for svc in api worker web newsroom; do
             docker build --platform linux/amd64 -f "apps/$svc/Dockerfile" -t "factlens-$svc:ci" .
           done
       - name: The images start
@@ -123,8 +123,34 @@ jobs:
           exit 1
       - name: Scan the images for high and critical advisories
         run: |
-          for svc in api worker web; do
+          for svc in api worker web newsroom; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
               aquasec/trivy:0.66.0@sha256:086971aaf400beebd94e8300fd8ea623774419597169156cec56eec5b00dfb1e \
               image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "factlens-$svc:ci"
           done
+      # Publish (ADR-072): only the images that passed every check above are pushed, tagged with the commit SHA, to the
+      # private `factlens` namespace on Docker Hub. The login comes from the repository secrets DOCKERHUB_USERNAME and
+      # DOCKERHUB_TOKEN; the job fails before pushing if either is missing.
+      - name: Check the Docker Hub secrets are set
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "Set the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets before publishing."
+            exit 1
+          fi
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+      - name: Push the images tagged with the commit
+        run: |
+          for svc in api worker web newsroom; do
+            docker tag "factlens-$svc:ci" "factlens/factlens-$svc:$GITHUB_SHA"
+            docker push "factlens/factlens-$svc:$GITHUB_SHA"
+          done
+      - name: Log out of Docker Hub
+        if: always()
+        run: docker logout || true
