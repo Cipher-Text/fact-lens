@@ -40,7 +40,7 @@ Columns: **API** (`apps/api`), **Worker** (`apps/worker`), **Newsroom** (`apps/n
 | `AUTH_ISSUER`, `NEWSROOM_BASE_URL` | req | — | req (`NEWSROOM_BASE_URL`) | — | public `https` addresses of the API and the newsroom |
 | `AUTH_AUDIENCE` | default | — | — | — | `fact-lens-api` |
 | `STORAGE_DRIVER` | req (`s3`) | — | — | — | `s3` is required in production |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE` | req (bucket) | — | — | — | the R2 endpoint, `auto`, the bucket name, `false` |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE` | req (bucket) | — | — | — | the R2 endpoint, `auto`, the bucket name (`factlens-prodv2` for media; a key limited to that bucket), `false` |
 | `FS_STORAGE_DIR` | — | — | — | — | development only (`fs` driver) |
 | `MAX_UPLOAD_MB` | default | — | — | — | 10 |
 | `GEMINI_MODEL` | default | — | — | — | `gemini-2.5-flash` |
