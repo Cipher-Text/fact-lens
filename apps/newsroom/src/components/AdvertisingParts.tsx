@@ -44,8 +44,8 @@ export function AdvertisingEditor({ advertisers, campaigns, placements, ads, ima
       </p>
       <Panel title="Advertisers" id="adv-advertisers-h">
         {advertisers.length === 0 ? <Empty>No advertisers yet.</Empty> : (
-          <ul className="space-y-1 text-sm">
-            {advertisers.map((a) => <li key={a.id}>{a.name} <span className="text-muted">({a.status})</span></li>)}
+          <ul className="space-y-3">
+            {advertisers.map((a) => <AdvertiserEditor key={a.id} advertiser={a} />)}
           </ul>
         )}
         <AdvertiserForm />
@@ -72,6 +72,47 @@ export function AdvertisingEditor({ advertisers, campaigns, placements, ads, ima
         <AdForm campaigns={campaigns} placements={placements} images={images} />
       </Panel>
     </div>
+  );
+}
+
+/** One advertiser's record: contact and billing details, and its status. Saved with the version it was opened at. */
+function AdvertiserEditor({ advertiser }: { advertiser: AdvertiserView }) {
+  const { error, pending, run } = useWrite();
+  const save = (form: FormData) => run('PUT', `ads/advertisers/${advertiser.id}`, {
+    name: String(form.get('name') ?? ''),
+    website: optionalText(form.get('website')),
+    contactName: optionalText(form.get('contactName')),
+    email: optionalText(form.get('email')),
+    phone: optionalText(form.get('phone')),
+    billingInfo: optionalText(form.get('billingInfo')),
+    status: String(form.get('status') ?? 'active'),
+    expectedVersion: advertiser.version,
+    reason: String(form.get('reason') ?? ''),
+  }, () => undefined);
+  return (
+    <li className="rounded-lg border border-line bg-panel p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+        <span className="font-medium">{advertiser.name}</span>
+        <code className="text-xs text-muted">version {advertiser.version}</code>
+      </div>
+      <form className={formClass} onSubmit={submitWith(save)}>
+        <Field label="Name"><input name="name" required defaultValue={advertiser.name} maxLength={200} className={inputClass} /></Field>
+        <Field label="Website (https)"><input name="website" type="url" defaultValue={advertiser.website ?? ''} className={inputClass} /></Field>
+        <Field label="Contact name"><input name="contactName" defaultValue={advertiser.contactName ?? ''} className={inputClass} /></Field>
+        <Field label="Email"><input name="email" type="email" defaultValue={advertiser.email ?? ''} className={inputClass} /></Field>
+        <Field label="Phone"><input name="phone" defaultValue={advertiser.phone ?? ''} className={inputClass} /></Field>
+        <Field label="Billing details"><input name="billingInfo" defaultValue={advertiser.billingInfo ?? ''} className={inputClass} /></Field>
+        <Field label="Status">
+          <select name="status" defaultValue={advertiser.status} className={inputClass}>
+            <option value="active">Active</option>
+            <option value="archived">Archived</option>
+          </select>
+        </Field>
+        <Field label="Reason"><input name="reason" required minLength={3} maxLength={500} className={inputClass} /></Field>
+        <div className="flex items-end"><button type="submit" disabled={pending} className={buttonClass('primary')}>Save advertiser</button></div>
+        {error ? <div className="sm:col-span-2"><Notice kind="error" message={error.message} issues={error.issues} /></div> : null}
+      </form>
+    </li>
   );
 }
 
