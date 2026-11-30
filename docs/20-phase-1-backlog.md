@@ -50,11 +50,12 @@ This is a capability backlog, not an estimate. Each item is tagged with where it
 
 ## Epic G — Advertising module
 
-- Implement Advertiser, AdCampaign, AdPlacement, Ad and AdEvent tables, carrying forward CipherPress's current design. *Tables done; no endpoints.*
-- Ad serving and HMAC-signed redirect endpoints with strict target-URL validation and abuse controls. *Not started.*
-- Weighted/device/locale/category targeting rules. *Columns only; no selection logic.*
-- IP-hashed ad-event tracking with a reviewed retention policy (see [open questions](./19-open-questions.md)). *Table only; no capture, and the retention policy is open.*
-- Newsroom admin screens for campaign/placement management, gated by an `ads.manage` capability. *Not started (the capability exists).*
+- Implement Advertiser, AdCampaign, AdPlacement, Ad and AdEvent tables, carrying forward CipherPress's current design. *Built: the tables, with a version column added (migration 37); the `ad_event` table is not written to.*
+- Ad serving and HMAC-signed redirect endpoints with strict target-URL validation and abuse controls. *Built (ADR-070): `GET /public/ads/:placementKey`, `GET /ads/go` with a signed link, target read from the database, `rate_limit.ad_redirect` per address, fail-closed without Redis.*
+- Weighted/device/locale/category targeting rules. *Built: weighted choice among live ads; a reader who gives no device, locale or category sees only ads that do not target it.*
+- IP-hashed ad-event tracking with a reviewed retention policy (see [open questions](./19-open-questions.md)). *Not built, by decision (ADR-070): no impression or click counts until the legal review (ADR-065) sets a period.*
+- Newsroom admin screens for campaign/placement management, gated by an `ads.manage` capability. *Built for creating advertisers, campaigns and ads, and editing placements. Editing advertisers, campaigns and ads from the screen is not built yet.*
+- Site slots show the live ad, with the placeholder as fallback (G7). *Built. Ads are not targeted by device on the site yet, because the server does not know the device.*
 
 ## Recommended sequence
 

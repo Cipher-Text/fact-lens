@@ -52,7 +52,7 @@ The review's findings are fixed and pushed (ADR-052 to ADR-060). The 503 refusal
 ## Before launch
 
 16. **Browser tests in CI.** Done for `apps/web`: Chromium only, against the dev server. WebKit is not in CI yet, and the newsroom has no browser tests.
-17. **Rate limits.** Enforced: uploads (per account, ADR-052), search, the view counter, card requests (per account) and sign-in (the row `rate_limit.login`, with its floor; ADR-067). Readers go through during a Redis outage and sign-in and uploads are refused (ADR-058). Not read yet, so not editable: `rate_limit.ad_redirect` (waits for the advertising module), `ingestion`, `newsletter_subscribe` and `ai` (waits for the AI gateway, see [ai-providers](./ai-providers.md)). Each unread row is enforced with its endpoint or removed.
+17. **Rate limits.** Enforced: uploads (per account, ADR-052), search, the view counter, card requests (per account) and sign-in (the row `rate_limit.login`, with its floor; ADR-067). Readers go through during a Redis outage and sign-in and uploads are refused (ADR-058). Ad click links are enforced by `rate_limit.ad_redirect` (ADR-070). Not read yet, so not editable: `ingestion`, `newsletter_subscribe` and `ai` (waits for the AI gateway, see [ai-providers](./ai-providers.md)). Each unread row is enforced with its endpoint or removed.
 18. **Search without Redis.** Done (see above).
 19. **Observability (Epic E).** Metrics, tracing, Sentry and dashboards. Dead-letter alerting waits for this (ADR-053).
 20. **Delivery.** D1 to D7 are built (images, CI image job, environment guard, health probes, release step, staging stack, backups; see [deployment.md](./deployment.md)). The proxy is nginx with certbot (ADR-066). Open: a staging host and its DNS records (hostnames decided: subdomains of ciphertextlabs.com, decision 2), the first real run of the smoke runbook, real R2 and its lifecycle rule, the nightly cron on a host, and a production host.
@@ -61,7 +61,7 @@ The review's findings are fixed and pushed (ADR-052 to ADR-060). The 503 refusal
 
 ## Committed scope after launch
 
-23. **Advertising (Epic G).** Needs item 4.
+23. **Advertising (Epic G).** Built for the API, the site slots and a newsroom screen (ADR-070, [plan](./advertising.md)); the site shows live ads with the placeholder as fallback. Not built: impression and click counts, which need item 4 (the legal review under ADR-065), editing advertisers, campaigns and ads from the screen, and billing.
 24. **Newsletter with double opt-in.** Needs the email sender (item 33) and the consent decision (item 4).
 25. **Analytics consent and GA4.** Needs item 4.
 26. **Newsroom screens.** Calendar (still a placeholder), revision comparison, configuration screen.

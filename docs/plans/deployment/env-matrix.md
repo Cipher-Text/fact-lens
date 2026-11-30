@@ -20,6 +20,7 @@ Each service gets only its own variables from the platform's secret store. In pr
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | api | — | Media storage (Cloudflare R2). The worker does not write media yet. |
 | `GEMINI_API_KEY` | api | — | Newsroom writing suggestions. |
 | `POLL_HASH_SECRET` | api | — | Keys the poll vote hashes. |
+| `ADS_REDIRECT_SECRET` | api | — | Signs the advertising click links (ADR-070). Unset, every click link is refused. 32+ characters. |
 | `SESSION_SECRET` | newsroom | — | Encrypts the newsroom's session cookie. |
 | `OIDC_CLIENT_SECRET` | newsroom | — | Unused since sign-in moved into the backend (ADR-046); still a secret, so it is owned by the newsroom. |
 
