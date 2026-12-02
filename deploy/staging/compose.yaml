@@ -1,13 +1,13 @@
-# Single-host stack for staging and production (D6, docs/plans/deployment.md). Run from this folder:
-#   docker compose up -d --build        (the release step runs first, and the API waits for it)
-# Only nginx publishes ports (80, 443). PostgreSQL, Redis, the API and the worker are reachable on the compose network only.
-# Secrets come from env/*.env (never in git; see env/*.env.example). SITE_HOST and NEWSROOM_HOST come from .env here.
-name: factlens-staging
+# Production stack for factlensv2. The host's shared nginx owns ports 80/443; only the app's
+# web, newsroom and API join its internal_apps network. Data and worker services stay private.
+# Images are pinned to a commit SHA by deploy.sh. Secrets are in env/*.env (never in git).
+name: factlensv2
 
 services:
   postgres:
     image: postgres:17
     env_file: env/postgres.env
+    networks: [backend]
     volumes:
       - pg-data:/var/lib/postgresql/data
     healthcheck:
@@ -19,6 +19,7 @@ services:
 
   redis:
     image: redis:7
+    networks: [backend]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -28,9 +29,10 @@ services:
 
   # The database release step (D5): applies pending migrations and exits. It sees DATABASE_URL and nothing else.
   migrate:
-    image: factlens-api:staging
+    image: factlens/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     command: ["node", "dist/release/migrate.js"]
     env_file: env/migrate.env
+    networks: [backend]
     healthcheck:
       disable: true
     restart: "no"
@@ -39,11 +41,10 @@ services:
         condition: service_healthy
 
   api:
-    build:
-      context: ../..
-      dockerfile: apps/api/Dockerfile
-    image: factlens-api:staging
+    image: factlens/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     env_file: env/api.env
+    container_name: factlensv2-api
+    networks: [backend, internal_apps]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -54,82 +55,41 @@ services:
     restart: unless-stopped
 
   worker:
-    build:
-      context: ../..
-      dockerfile: apps/worker/Dockerfile
-    image: factlens-worker:staging
+    image: factlens/factlens-worker:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     env_file: env/worker.env
+    container_name: factlensv2-worker
+    networks: [backend]
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
 
   web:
-    build:
-      context: ../..
-      dockerfile: apps/web/Dockerfile
-      # Read at build time for the media rewrites; the same value is set at run time (env/web.env).
-      args:
-        FACTLENS_API_URL: http://api:4000
-    image: factlens-web:staging
+    image: factlens/factlens-web:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     env_file: env/web.env
+    container_name: factlensv2-web
+    networks: [backend, internal_apps]
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
 
   newsroom:
-    build:
-      context: ../..
-      dockerfile: apps/newsroom/Dockerfile
-    image: factlens-newsroom:staging
+    image: factlens/factlens-newsroom:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     env_file: env/newsroom.env
+    container_name: factlensv2-newsroom
+    networks: [backend, internal_apps]
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
 
-  # The only published proxy (TLS and routing). The template is chosen by NGINX_TEMPLATE in .env:
-  # bootstrap.conf.template before the certificate exists, site.conf.template after (default).
-  nginx:
-    image: nginx:1.27-alpine
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      SITE_HOST: ${SITE_HOST:?set SITE_HOST in deploy/staging/.env}
-      NEWSROOM_HOST: ${NEWSROOM_HOST:?set NEWSROOM_HOST in deploy/staging/.env}
-      # Only these two names are filled into the template; nginx's own $variables are left alone.
-      NGINX_ENVSUBST_FILTER: "^(SITE_HOST|NEWSROOM_HOST)$$"
-    volumes:
-      - ./nginx/${NGINX_TEMPLATE:-site.conf.template}:/etc/nginx/templates/default.conf.template:ro
-      - letsencrypt:/etc/letsencrypt:ro
-      - acme-webroot:/var/www/certbot:ro
-    # Reloads every 12 hours so a renewed certificate is picked up without a restart.
-    command:
-      - /bin/sh
-      - -c
-      - "(while :; do sleep 12h; nginx -s reload; done) & exec nginx -g 'daemon off;'"
-    depends_on:
-      web:
-        condition: service_healthy
-      newsroom:
-        condition: service_healthy
-    restart: unless-stopped
-
-  # Certificate issuance is run by hand once (runbook); this service renews it twice a day when due.
-  certbot:
-    image: certbot/certbot:latest
-    entrypoint:
-      - /bin/sh
-      - -c
-      - "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"
-    volumes:
-      - letsencrypt:/etc/letsencrypt
-      - acme-webroot:/var/www/certbot
-    restart: unless-stopped
-
 volumes:
   pg-data:
-  letsencrypt:
-  acme-webroot:
+
+networks:
+  backend:
+    name: factlensv2_backend
+  internal_apps:
+    name: internal_apps
+    external: true

@@ -52,10 +52,11 @@ test('in an existing .env it fills only the blank secrets and changes nothing el
   writeFileSync(join(dir, '.env'), mine);
   const result = initEnv(dir, fake);
   assert.equal(result.created, false);
-  assert.deepEqual(result.filled, ['SESSION_SECRET']);
+  assert.deepEqual(result.filled, ['SESSION_SECRET', 'ADS_REDIRECT_SECRET']);
   const after = readFileSync(result.path, 'utf8').split('\n');
   assert.match(after[2], /^SESSION_SECRET=generated-secret-\d+-/);
   assert.deepEqual([after[0], after[1], after[3], after[4]], mine.split('\n').filter((_, i) => [0, 1, 3, 4].includes(i)));
+  assert.match(after[5], /^ADS_REDIRECT_SECRET=generated-secret-\d+-/);
 });
 
 test('adds a secret that is missing altogether, keeping the rest', () => {
@@ -63,11 +64,12 @@ test('adds a secret that is missing altogether, keeping the rest', () => {
   writeFileSync(join(dir, '.env.example'), example);
   writeFileSync(join(dir, '.env'), 'A=1\nSESSION_SECRET=typed-by-hand-and-long-enough-xxxxxxxxxxxx');
   const result = initEnv(dir, fake);
-  assert.deepEqual(result.filled, ['INTERNAL_API_TOKEN']);
+  assert.deepEqual(result.filled, ['INTERNAL_API_TOKEN', 'ADS_REDIRECT_SECRET']);
   const lines = readFileSync(result.path, 'utf8').trim().split('\n');
   assert.deepEqual(lines.slice(0, 2), ['A=1', 'SESSION_SECRET=typed-by-hand-and-long-enough-xxxxxxxxxxxx']);
   assert.match(lines[2], /^INTERNAL_API_TOKEN=generated-secret-\d+-/);
-  assert.equal(lines.length, 3);
+  assert.match(lines[3], /^ADS_REDIRECT_SECRET=generated-secret-\d+-/);
+  assert.equal(lines.length, 4);
 });
 
 test('running it again changes nothing', () => {
@@ -82,5 +84,5 @@ test('running it again changes nothing', () => {
 
 test('treats a missing line as blank so a stale file is not left without a secret', () => {
   assert.deepEqual(blankSecrets('A=1\nSESSION_SECRET=x\n'), ['INTERNAL_API_TOKEN', 'ADS_REDIRECT_SECRET']);
-  assert.deepEqual(blankSecrets('SESSION_SECRET=  \nINTERNAL_API_TOKEN=y\n'), ['SESSION_SECRET']);
+  assert.deepEqual(blankSecrets('SESSION_SECRET=  \nINTERNAL_API_TOKEN=y\n'), ['SESSION_SECRET', 'ADS_REDIRECT_SECRET']);
 });

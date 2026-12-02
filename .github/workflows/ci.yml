@@ -95,8 +95,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the images
         run: |
+          set -euo pipefail
           for svc in api worker web newsroom; do
-            docker build --platform linux/amd64 -f "apps/$svc/Dockerfile" -t "factlens-$svc:ci" .
+            build_args=()
+            if [ "$svc" = web ]; then
+              # next.config.ts captures this at build time for the site's API rewrites.
+              build_args+=(--build-arg FACTLENS_API_URL=http://api:4000)
+            fi
+            docker build --platform linux/amd64 "${build_args[@]}" -f "apps/$svc/Dockerfile" -t "factlens-$svc:ci" .
           done
       - name: The images start
         run: |

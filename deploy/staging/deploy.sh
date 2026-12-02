@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Deploy one CI-published Fact Lens release into the isolated factlensv2 Compose project.
+# Run on the production host from /opt/platform/apps/factlensv2/deploy.sh.
+set -euo pipefail
+
+APP_DIR="${DEPLOY_DIR:-/opt/platform/apps/factlensv2}"
+SHA="${1:-}"
+
+if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Usage: $0 <40-character CI-published commit SHA>" >&2
+  exit 2
+fi
+
+cd "$APP_DIR"
+for file in .env env/postgres.env env/migrate.env env/api.env env/worker.env env/web.env env/newsroom.env; do
+  if [[ ! -f "$file" ]]; then
+    echo "Missing $APP_DIR/$file" >&2
+    exit 1
+  fi
+done
+
+exec 9>"$APP_DIR/.deploy.lock"
+if ! flock -n 9; then
+  echo "Another factlensv2 deployment is already running." >&2
+  exit 1
+fi
+
+PREVIOUS_SHA=""
+if [[ -f .deployed-sha ]]; then
+  PREVIOUS_SHA="$(cat .deployed-sha)"
+fi
+
+tmp_env="$(mktemp "$APP_DIR/.env.XXXXXX")"
+if [[ -f .env ]]; then
+  grep -v '^IMAGE_TAG=' .env > "$tmp_env" || true
+fi
+printf 'IMAGE_TAG=%s\n' "$SHA" >> "$tmp_env"
+chmod 600 "$tmp_env"
+mv "$tmp_env" .env
+
+dc=(docker compose --project-name factlensv2 -f compose.yaml)
+
+echo "Pulling the release images for $SHA"
+"${dc[@]}" pull postgres redis migrate api worker web newsroom
+
+echo "Starting Fact Lens v2's isolated data services"
+"${dc[@]}" up -d postgres redis
+
+wait_health() {
+  local service="$1" deadline=$((SECONDS + 180)) container state
+  container="$("${dc[@]}" ps -q "$service")"
+  if [[ -z "$container" ]]; then
+    echo "No container was created for $service" >&2
+    return 1
+  fi
+  while (( SECONDS < deadline )); do
+    state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container" 2>/dev/null || true)"
+    case "$state" in
+      healthy|running) return 0 ;;
+      exited|dead|unhealthy)
+        echo "$service entered state $state" >&2
+        "${dc[@]}" logs --tail=100 "$service" >&2 || true
+        return 1
+        ;;
+    esac
+    sleep 3
+  done
+  echo "Timed out waiting for $service (last state: ${state:-unknown})" >&2
+  "${dc[@]}" logs --tail=100 "$service" >&2 || true
+  return 1
+}
+
+wait_health postgres
+wait_health redis
+
+echo "Running the migration release step for $SHA"
+"${dc[@]}" up --no-deps --abort-on-container-exit --exit-code-from migrate migrate
+
+echo "Starting the application services"
+"${dc[@]}" up -d api worker web newsroom
+for service in api worker web newsroom; do
+  wait_health "$service"
+done
+
+printf '%s\n' "$SHA" > .deployed-sha
+chmod 644 .deployed-sha
+echo "factlensv2 is healthy at $SHA"
+if [[ -n "$PREVIOUS_SHA" && "$PREVIOUS_SHA" != "$SHA" ]]; then
+  echo "Previous release: $PREVIOUS_SHA (rollback: $0 $PREVIOUS_SHA)"
+fi
