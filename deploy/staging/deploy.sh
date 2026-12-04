@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Deploy one CI-published Fact Lens release into the isolated factlensv2 Compose project.
 # Run on the production host from /opt/platform/apps/factlensv2/deploy.sh.
+# Settings come from ONE file on the host (FACTLENS_ENV_FILE). compose.yaml maps each service's variables from it.
 set -euo pipefail
 
 APP_DIR="${DEPLOY_DIR:-/opt/platform/apps/factlensv2}"
+ENV_FILE="${FACTLENS_ENV_FILE:-/opt/platform/shared/env/factlensv2/.env}"
 SHA="${1:-}"
 
 if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
@@ -12,12 +14,14 @@ if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 cd "$APP_DIR"
-for file in .env env/postgres.env env/migrate.env env/api.env env/worker.env env/web.env env/newsroom.env; do
-  if [[ ! -f "$file" ]]; then
-    echo "Missing $APP_DIR/$file" >&2
-    exit 1
-  fi
-done
+if [[ ! -f "$ENV_FILE" ]]; then
+  echo "Missing $ENV_FILE (copy deploy/staging/factlensv2.env.example there and fill it in)" >&2
+  exit 1
+fi
+if [[ -n "$(find "$ENV_FILE" -perm /077 -print 2>/dev/null)" ]]; then
+  echo "$ENV_FILE must be readable only by root (chmod 600)" >&2
+  exit 1
+fi
 
 exec 9>"$APP_DIR/.deploy.lock"
 if ! flock -n 9; then
@@ -30,15 +34,9 @@ if [[ -f .deployed-sha ]]; then
   PREVIOUS_SHA="$(cat .deployed-sha)"
 fi
 
-tmp_env="$(mktemp "$APP_DIR/.env.XXXXXX")"
-if [[ -f .env ]]; then
-  grep -v '^IMAGE_TAG=' .env > "$tmp_env" || true
-fi
-printf 'IMAGE_TAG=%s\n' "$SHA" >> "$tmp_env"
-chmod 600 "$tmp_env"
-mv "$tmp_env" .env
-
-dc=(docker compose --project-name factlensv2 -f compose.yaml)
+# IMAGE_TAG comes from the shell, so the secrets file is never edited or copied.
+export IMAGE_TAG="$SHA"
+dc=(docker compose --project-name factlensv2 --env-file "$ENV_FILE" -f compose.yaml)
 
 echo "Pulling the release images for $SHA"
 "${dc[@]}" pull postgres redis migrate api worker web newsroom

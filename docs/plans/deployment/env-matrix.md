@@ -2,7 +2,7 @@
 
 Plan: `docs/plans/deployment.md`, task D3. Source of truth: the loaders in `packages/config/src/index.ts`, plus the few settings the apps read directly (noted below). Enforced by `packages/config/src/index.test.ts` (the "production: a service refuses another service's secrets" block).
 
-Each service gets only its own variables from the platform's secret store. In production a service **refuses to start** when it is given a secret that belongs to another service (`SERVICE_SECRETS` in `packages/config`). Development is not affected: the root `.env` holds everything.
+Production uses one settings file on the host (`/opt/platform/shared/env/factlensv2/.env`, template `deploy/staging/factlensv2.env.example`). `compose.yaml` passes each service only the variables it owns, so the stack is one file and each container still sees only its own secrets. In production a service **refuses to start** when it is given a secret that belongs to another service (`SERVICE_SECRETS` in `packages/config`). Development is not affected: the root `.env` holds everything.
 
 - **S** = secret (never in git, never in an image, never in a log).
 - **req** = required in production.

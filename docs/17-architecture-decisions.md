@@ -107,3 +107,5 @@ These were not in the original plan. Each is built and tested; revisit one if it
 - **WebSocket collaborative editing:** concurrent editors require presence/real-time merging.
 
 Each revisit must include measured load, operational cost, failure model and migration path.
+
+74. **ADR-074: factlensv2 uses one settings file on the VM, with explicit per-service mapping.** The production stack reads one file, `/opt/platform/shared/env/factlensv2/.env` (mode 600, template `deploy/staging/factlensv2.env.example`), the same way the other applications on the VM do. Each service in `compose.yaml` receives only the variables it owns, listed by name, so the per-service secret guard in `packages/config` still holds: a single `env_file` on every service would make each one refuse to start. Rejected: one `env_file` for all services (fails the guard), and relaxing the guard (weakens a control added on purpose, D3). Trade-off: a new variable must be added to the service that owns it in `compose.yaml`, and an unset required variable stops `docker compose` for the whole stack.

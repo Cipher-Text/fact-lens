@@ -1,12 +1,20 @@
 # Production stack for factlensv2. The host's shared nginx owns ports 80/443; only the app's
 # web, newsroom and API join its internal_apps network. Data and worker services stay private.
-# Images are pinned to a commit SHA by deploy.sh. Secrets are in env/*.env (never in git).
+# Images are pinned to a commit SHA by deploy.sh (IMAGE_TAG).
+#
+# Every setting lives in ONE file on the host: FACTLENS_ENV_FILE (default
+# /opt/platform/shared/env/factlensv2/.env, mode 600, never in git or an image). Each service below
+# receives only the variables listed for it, so the per-service secret guard in packages/config
+# (SERVICE_SECRETS) holds in production. Add a variable to the service that owns it, nowhere else.
 name: factlensv2
 
 services:
   postgres:
     image: postgres:17
-    env_file: env/postgres.env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in the factlensv2 env file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in the factlensv2 env file}
+      POSTGRES_DB: ${POSTGRES_DB:?set in the factlensv2 env file}
     networks: [backend]
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -31,7 +39,8 @@ services:
   migrate:
     image: imran110219/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     command: ["node", "dist/release/migrate.js"]
-    env_file: env/migrate.env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set in the factlensv2 env file}
     networks: [backend]
     healthcheck:
       disable: true
@@ -42,8 +51,27 @@ services:
 
   api:
     image: imran110219/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
-    env_file: env/api.env
     container_name: factlensv2-api
+    environment:
+      NODE_ENV: ${NODE_ENV:?set in the factlensv2 env file}
+      DATABASE_URL: ${DATABASE_URL:?set in the factlensv2 env file}
+      REDIS_URL: ${REDIS_URL:?set in the factlensv2 env file}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?set in the factlensv2 env file}
+      AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:?set in the factlensv2 env file}
+      AUTH_ENCRYPTION_KEY: ${AUTH_ENCRYPTION_KEY:?set in the factlensv2 env file}
+      AUTH_ISSUER: ${AUTH_ISSUER:?set in the factlensv2 env file}
+      NEWSROOM_BASE_URL: ${NEWSROOM_BASE_URL:?set in the factlensv2 env file}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:?set in the factlensv2 env file}
+      S3_ENDPOINT: ${S3_ENDPOINT:?set in the factlensv2 env file}
+      S3_REGION: ${S3_REGION:?set in the factlensv2 env file}
+      S3_BUCKET: ${S3_BUCKET:?set in the factlensv2 env file}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set in the factlensv2 env file}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set in the factlensv2 env file}
+      TRUST_PROXY: ${TRUST_PROXY:?set in the factlensv2 env file}
+      PUBLIC_SITE_HOSTS: ${PUBLIC_SITE_HOSTS:?set in the factlensv2 env file}
+      POLL_HASH_SECRET: ${POLL_HASH_SECRET:?set in the factlensv2 env file}
+      ADS_REDIRECT_SECRET: ${ADS_REDIRECT_SECRET:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     networks: [backend, internal_apps]
     depends_on:
       migrate:
@@ -56,8 +84,13 @@ services:
 
   worker:
     image: imran110219/factlens-worker:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
-    env_file: env/worker.env
     container_name: factlensv2-worker
+    environment:
+      NODE_ENV: ${NODE_ENV:?set in the factlensv2 env file}
+      DATABASE_URL: ${DATABASE_URL:?set in the factlensv2 env file}
+      REDIS_URL: ${REDIS_URL:?set in the factlensv2 env file}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?set in the factlensv2 env file}
+      API_BASE_URL: ${API_BASE_URL:?set in the factlensv2 env file}
     networks: [backend]
     depends_on:
       api:
@@ -66,8 +99,12 @@ services:
 
   web:
     image: imran110219/factlens-web:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
-    env_file: env/web.env
     container_name: factlensv2-web
+    environment:
+      NODE_ENV: ${NODE_ENV:?set in the factlensv2 env file}
+      FACTLENS_API_URL: ${FACTLENS_API_URL:?set in the factlensv2 env file}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:?set in the factlensv2 env file}
+      SITE_TRUST_PROXY: ${SITE_TRUST_PROXY:?set in the factlensv2 env file}
     networks: [backend, internal_apps]
     depends_on:
       api:
@@ -76,8 +113,13 @@ services:
 
   newsroom:
     image: imran110219/factlens-newsroom:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
-    env_file: env/newsroom.env
     container_name: factlensv2-newsroom
+    environment:
+      NODE_ENV: ${NODE_ENV:?set in the factlensv2 env file}
+      NEWSROOM_BASE_URL: ${NEWSROOM_BASE_URL:?set in the factlensv2 env file}
+      API_BASE_URL: ${API_BASE_URL:?set in the factlensv2 env file}
+      SESSION_SECRET: ${SESSION_SECRET:?set in the factlensv2 env file}
+      NEWSROOM_TRUST_PROXY: ${NEWSROOM_TRUST_PROXY:?set in the factlensv2 env file}
     networks: [backend, internal_apps]
     depends_on:
       api:

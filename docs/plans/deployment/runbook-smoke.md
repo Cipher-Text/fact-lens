@@ -7,30 +7,27 @@ Use this for the first production deploy and after any change to the stack. Each
 - The production VM (`77.42.69.157`) with Docker Compose v2. Its shared Nginx already owns ports 80 and 443; the Fact Lens Compose project must not publish host ports or start another proxy.
 - DNS A records for `www.factlens.ciphertextlabs.com` and `newsroom.factlens.ciphertextlabs.com`, both pointing at `77.42.69.157`. The API is reachable only through the app containers on the private Docker network; `AUTH_ISSUER` is its token identifier and does not need a public route.
 - A Docker Hub read-only token configured for root on the VM. The GitHub repository also needs `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` so the `main` CI run can publish the private images.
-- The Cloudflare R2 bucket `factlens-prodv2` and an API key restricted to that bucket (`S3_*` in `env/api.env`). Configure a lifecycle rule for `backups/` as described in [runbook-backup.md](./runbook-backup.md).
+- The Cloudflare R2 bucket `factlens-prodv2` and an API key restricted to that bucket (`S3_*` in the factlensv2 env file). Configure a lifecycle rule for `backups/` as described in [runbook-backup.md](./runbook-backup.md).
 - The site image is built with `FACTLENS_API_URL=http://api:4000`; its Next.js rewrites are baked with the internal URL.
 
-## 1. Environment files
+## 1. Environment file (one file for the whole stack)
+
+Settings live in one file on the host, like the other services on this VM. It is not in git or in an image.
 
 ```bash
-cd /opt/platform/apps/factlensv2
-cp .env.example .env
-cp env/postgres.env.example env/postgres.env
-cp env/migrate.env.example env/migrate.env
-cp env/api.env.example env/api.env
-cp env/worker.env.example env/worker.env
-cp env/newsroom.env.example env/newsroom.env
-cp env/web.env.example env/web.env
-chmod 600 .env env/*.env
+mkdir -p /opt/platform/shared/env/factlensv2
+cp /opt/platform/apps/factlensv2/factlensv2.env.example /opt/platform/shared/env/factlensv2/.env
+chmod 600 /opt/platform/shared/env/factlensv2/.env
 ```
 
-Fill in every blank secret. Use random values, never reused across environments:
+Fill in every blank value. `deploy.sh` refuses to run if the file is readable by anyone but root. Use random values, never reused across environments:
 
 ```bash
-openssl rand -hex 24     # INTERNAL_API_TOKEN (the same in api.env and worker.env)
-openssl rand -hex 32     # SESSION_SECRET, POLL_HASH_SECRET, ADS_REDIRECT_SECRET
-openssl rand -hex 32     # POSTGRES_PASSWORD
+openssl rand -hex 24     # INTERNAL_API_TOKEN (the one value shared by the API and the worker)
+openssl rand -hex 32     # SESSION_SECRET, POLL_HASH_SECRET, POSTGRES_PASSWORD
 ```
+
+Set `POSTGRES_PASSWORD` and the password inside `DATABASE_URL` to the same value.
 
 The sign-in keys come from the API image, after step 2 builds it:
 
@@ -38,7 +35,7 @@ The sign-in keys come from the API image, after step 2 builds it:
 docker run --rm imran110219/factlens-api:<SHA> node dist/auth/keygen.js
 ```
 
-Copy `AUTH_SIGNING_KEY` and `AUTH_ENCRYPTION_KEY` into `env/api.env`. Keep the files on the host only: `deploy/staging/env/*.env` and `deploy/staging/.env` are gitignored.
+Copy `AUTH_SIGNING_KEY` and `AUTH_ENCRYPTION_KEY` into the same file. `compose.yaml` maps each service only its own variables, so a service never sees another service's secrets (env-matrix.md). Set `FACTLENS_ENV_FILE` only if the file lives somewhere else.
 
 ## 2. Deploy the stack
 

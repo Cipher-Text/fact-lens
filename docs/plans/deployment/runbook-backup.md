@@ -40,7 +40,7 @@ Restoring replaces data, so do it into a **new** database first, check it, and o
    ```
    The script checks the checksum before decrypting, and refuses to restore into the live container (`BACKUP_POSTGRES_CONTAINER`). Set `BACKUP_POSTGRES_CONTAINER` in `backup.env` to the live container so that guard works.
 4. Compare row counts with the live database (the same query as in the drill, `results/D7-row-counts.tsv` for the method), and check the latest news items by hand.
-5. Point the API at the restored database (`DATABASE_URL` in `env/api.env`, `env/migrate.env`, `env/worker.env`), then `docker compose up -d`. Run the migration step first if the restored schema is older than the release.
+5. Point the API at the restored database (`DATABASE_URL` in the factlensv2 env file), then `docker compose up -d`. Run the migration step first if the restored schema is older than the release.
 
 ## Drill (once per quarter, and after any change to the scripts)
 
