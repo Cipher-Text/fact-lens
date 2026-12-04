@@ -90,7 +90,7 @@ cp nginx/factlensv2.conf /opt/platform/reverse-proxy/conf/factlensv2.conf
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
 ```
 
-The VM currently has no Certbot renewal timer. Add a root cron job to run `certbot/certbot renew --webroot -w /var/www/certbot` twice daily with the same two volume mounts, then run `docker exec nginx nginx -t && docker exec nginx nginx -s reload`. Verify the cron log after its first run.
+No cron job is needed. The VM's `platform-tls-renew.timer` runs twice daily and renews every certificate that an active Nginx vhost references, including `factlensv2`, then reloads Nginx and checks the HTTPS endpoints (`/opt/docs/OPERATIONS_RUNBOOK.md`, Automated TLS Renewal). Confirm the factlensv2 lineage appears in its next run: `journalctl -u platform-tls-renew.service`.
 
 ## 3. Reference data (once per environment, safe to repeat)
 
