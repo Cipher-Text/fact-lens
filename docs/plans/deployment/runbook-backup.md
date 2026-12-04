@@ -34,11 +34,11 @@ Restoring replaces data, so do it into a **new** database first, check it, and o
 
 1. Stop writes: `docker compose stop worker api`. The newsroom and the site can stay up; they will show errors while the API is down.
 2. Pick the backup key from the bucket under `backups/` (the newest one before the incident). The key includes the prefix, for example `backups/factlens-<timestamp>.dump.enc`.
-3. Restore into a scratch database on the same server, for example `factlens_restore`:
+3. Restore into a scratch database on the VM's shared PostgreSQL (ADR-075), named `factlensv2_restore` or starting with it, for example `factlensv2_restore_drill`:
    ```bash
-   deploy/staging/backup/restore.sh factlens-<time>.dump.enc postgres factlens_restore
+   deploy/staging/backup/restore.sh backups/factlens-<time>.dump.enc postgres factlensv2_restore_drill
    ```
-   The script checks the checksum before decrypting, and refuses to restore into the live container (`BACKUP_POSTGRES_CONTAINER`). Set `BACKUP_POSTGRES_CONTAINER` in `backup.env` to the live container so that guard works.
+   The script checks the checksum before decrypting. It refuses any target name that does not start with `factlensv2_restore`, and it refuses the live `factlensv2` database (`BACKUP_DATABASE`). So the drop it runs can only touch a scratch database. Other applications' databases on the shared server are never a valid target.
 4. Compare row counts with the live database (the same query as in the drill, `results/D7-row-counts.tsv` for the method), and check the latest news items by hand.
 5. Point the API at the restored database (`DATABASE_URL` in the factlensv2 env file), then `docker compose up -d`. Run the migration step first if the restored schema is older than the release.
 

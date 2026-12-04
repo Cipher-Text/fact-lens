@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Restores one backup into a database container, after checking its checksum and decrypting it (D7).
-#   restore.sh <object-key> <target-container> <target-database>
-# Refuses to restore into the live database container (BACKUP_POSTGRES_CONTAINER), so a drill cannot overwrite production.
+# Restores one backup into a scratch database on the VM's shared PostgreSQL (ADR-075), after checking its
+# checksum and decrypting it (D7).
+#   restore.sh <object-key> <target-container> <scratch-database>
+#   e.g. restore.sh backups/factlens-<time>.dump.enc postgres factlensv2_restore
+# The target must be a scratch name starting with factlensv2_restore, so the drop below can only ever touch a
+# scratch database. The live factlensv2 database (BACKUP_DATABASE) and every other application's database are refused.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -18,11 +21,12 @@ AWS_IMAGE="${BACKUP_AWS_IMAGE:-amazon/aws-cli:2.22.35}"
 NETWORK_ARGS=()
 if [[ -n "${BACKUP_DOCKER_NETWORK:-}" ]]; then NETWORK_ARGS=(--network "$BACKUP_DOCKER_NETWORK"); fi
 
-if [[ -n "${BACKUP_POSTGRES_CONTAINER:-}" && "$TARGET" == "$BACKUP_POSTGRES_CONTAINER" ]]; then
-  echo "restore: refusing to restore into the live database container" >&2
+LIVE_DATABASE="${BACKUP_DATABASE:-factlensv2}"
+if [[ ! "$DATABASE" =~ ^factlensv2_restore[a-z0-9_]*$ ]]; then
+  echo "restore: the target must be a scratch database named factlensv2_restore..., got: $DATABASE" >&2
   exit 1
 fi
-if [[ ! "$DATABASE" =~ ^[a-z_][a-z0-9_]*$ ]]; then echo "restore: unsafe database name" >&2; exit 1; fi
+if [[ "$DATABASE" == "$LIVE_DATABASE" ]]; then echo "restore: refusing to restore into the live database" >&2; exit 1; fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -32,7 +36,7 @@ printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\nAWS_DEFAULT_REGION=%s\n'
 printf '[default]\ns3 =\n  addressing_style = path\n' > "$WORK/aws-config"
 echo 'AWS_CONFIG_FILE=/work/aws-config' >> "$WORK/aws.env"
 aws() {
-  docker run --rm "${NETWORK_ARGS[@]}" --env-file "$WORK/aws.env" -v "$WORK:/work" -w /work \
+  docker run --rm ${NETWORK_ARGS[@]+"${NETWORK_ARGS[@]}"} --env-file "$WORK/aws.env" -v "$WORK:/work" -w /work \
     "$AWS_IMAGE" --endpoint-url "$BACKUP_S3_ENDPOINT" "$@"
 }
 

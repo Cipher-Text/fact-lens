@@ -52,7 +52,7 @@ openssl dgst -sha256 -r "$WORK/$NAME" | cut -d' ' -f1 > "$WORK/$NAME.sha256"
 
 # 4. Upload the file and its checksum.
 aws() {
-  docker run --rm "${NETWORK_ARGS[@]}" --env-file "$WORK/aws.env" -v "$WORK:/work" -w /work \
+  docker run --rm ${NETWORK_ARGS[@]+"${NETWORK_ARGS[@]}"} --env-file "$WORK/aws.env" -v "$WORK:/work" -w /work \
     "$AWS_IMAGE" --endpoint-url "$BACKUP_S3_ENDPOINT" "$@"
 }
 aws s3 cp "$NAME" "s3://$BACKUP_BUCKET/$BACKUP_PREFIX$NAME" --only-show-errors
