@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy one CI-published Fact Lens release into the isolated factlensv2 Compose project.
+# Deploy one CI-published Fact Lens release into the factlensv2 Compose project (shared PostgreSQL and Redis, ADR-075).
 # Run on the production host from /opt/platform/apps/factlensv2/deploy.sh.
 # Settings come from ONE file on the host (FACTLENS_ENV_FILE). compose.yaml maps each service's variables from it.
 set -euo pipefail
@@ -38,11 +38,21 @@ fi
 export IMAGE_TAG="$SHA"
 dc=(docker compose --project-name factlensv2 --env-file "$ENV_FILE" -f compose.yaml)
 
-echo "Pulling the release images for $SHA"
-"${dc[@]}" pull postgres redis migrate api worker web newsroom
+# The shared PostgreSQL and Redis (ADR-075) must already be running and attached to data_private.
+for container in postgres redis; do
+  state="$(docker inspect --format '{{.State.Status}}' "$container" 2>/dev/null || true)"
+  if [[ "$state" != running ]]; then
+    echo "Shared container $container is not running (state: ${state:-missing})" >&2
+    exit 1
+  fi
+  if ! docker inspect --format '{{range $name, $network := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$container" | grep -Fxq data_private; then
+    echo "Shared container $container is not attached to data_private" >&2
+    exit 1
+  fi
+done
 
-echo "Starting Fact Lens v2's isolated data services"
-"${dc[@]}" up -d postgres redis
+echo "Pulling the release images for $SHA"
+"${dc[@]}" pull migrate api worker web newsroom
 
 wait_health() {
   local service="$1" deadline=$((SECONDS + 180)) container state
@@ -67,9 +77,6 @@ wait_health() {
   "${dc[@]}" logs --tail=100 "$service" >&2 || true
   return 1
 }
-
-wait_health postgres
-wait_health redis
 
 echo "Running the migration release step for $SHA"
 "${dc[@]}" up --no-deps --abort-on-container-exit --exit-code-from migrate migrate

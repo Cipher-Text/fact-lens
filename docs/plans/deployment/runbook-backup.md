@@ -26,7 +26,7 @@ The staging database is the only copy of the content. The backup is a nightly, e
 
 ## Each backup
 
-`backup.sh` dumps the `postgres` service with `pg_dump --format=custom`, encrypts it with AES-256-CBC (PBKDF2, 600,000 iterations), writes a SHA-256 checksum next to it, and uploads both to the bucket as `factlens-<UTC time>.dump.enc` and `.sha256`. It exits non-zero on any failure; the cron log records it.
+`backup.sh` dumps only the `factlensv2` database from the VM's shared `postgres` container (ADR-075; the host's nightly job covers every database, this one adds an encrypted copy) with `pg_dump --format=custom`, encrypts it with AES-256-CBC (PBKDF2, 600,000 iterations), writes a SHA-256 checksum next to it, and uploads both to the bucket as `factlens-<UTC time>.dump.enc` and `.sha256`. It exits non-zero on any failure; the cron log records it.
 
 ## Restore
 
@@ -36,7 +36,7 @@ Restoring replaces data, so do it into a **new** database first, check it, and o
 2. Pick the backup key from the bucket under `backups/` (the newest one before the incident). The key includes the prefix, for example `backups/factlens-<timestamp>.dump.enc`.
 3. Restore into a scratch database on the same server, for example `factlens_restore`:
    ```bash
-   deploy/staging/backup/restore.sh factlens-<time>.dump.enc "$(docker compose ps -q postgres)" factlens_restore
+   deploy/staging/backup/restore.sh factlens-<time>.dump.enc postgres factlens_restore
    ```
    The script checks the checksum before decrypting, and refuses to restore into the live container (`BACKUP_POSTGRES_CONTAINER`). Set `BACKUP_POSTGRES_CONTAINER` in `backup.env` to the live container so that guard works.
 4. Compare row counts with the live database (the same query as in the drill, `results/D7-row-counts.tsv` for the method), and check the latest news items by hand.

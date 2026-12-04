@@ -10,6 +10,18 @@ Use this for the first production deploy and after any change to the stack. Each
 - The Cloudflare R2 bucket `factlens-prodv2` and an API key restricted to that bucket (`S3_*` in the factlensv2 env file). Configure a lifecycle rule for `backups/` as described in [runbook-backup.md](./runbook-backup.md).
 - The site image is built with `FACTLENS_API_URL=http://api:4000`; its Next.js rewrites are baked with the internal URL.
 
+## 0b. Database and role on the shared PostgreSQL (once per environment)
+
+factlensv2 uses the VM's shared PostgreSQL (ADR-075), like `delta-signal`. Run these as the shared server's superuser (its name is in the `postgres` container's `POSTGRES_USER`; do not paste it into chat). Replace `<password>` with a random value:
+
+```sql
+CREATE ROLE factlensv2 LOGIN PASSWORD '<password>';
+CREATE DATABASE factlensv2 OWNER factlensv2 TEMPLATE template0;
+REVOKE ALL ON DATABASE factlensv2 FROM PUBLIC;
+```
+
+`TEMPLATE template0` gives the database the server's current collation version (2.31), so it avoids the 2.41 mismatch on the older databases. Check it with `SELECT datname, datcollversion FROM pg_database;` afterwards. Redis logical DB 3 is for factlensv2; do not flush the shared Redis.
+
 ## 1. Environment file (one file for the whole stack)
 
 Settings live in one file on the host, like the other services on this VM. It is not in git or in an image.
@@ -24,10 +36,10 @@ Fill in every blank value. `deploy.sh` refuses to run if the file is readable by
 
 ```bash
 openssl rand -hex 24     # INTERNAL_API_TOKEN (the one value shared by the API and the worker)
-openssl rand -hex 32     # SESSION_SECRET, POLL_HASH_SECRET, POSTGRES_PASSWORD
+openssl rand -hex 32     # SESSION_SECRET, POLL_HASH_SECRET, and the factlensv2 database password (step 0b)
 ```
 
-Set `POSTGRES_PASSWORD` and the password inside `DATABASE_URL` to the same value.
+Put the step 0b password into `DATABASE_URL` (`postgres://factlensv2:<password>@postgres:5432/factlensv2`).
 
 The sign-in keys come from the API image, after step 2 builds it:
 
@@ -45,7 +57,7 @@ docker login --username <dockerhub-user>
 docker compose --project-name factlensv2 -f compose.yaml ps -a
 ```
 
-`deploy.sh` pulls the four private app images tagged with that SHA, waits for the isolated database services, runs migrations and requires exit 0 before starting the API, worker, site and newsroom. It records the SHA after every app health check passes. To roll back, run the script with the previous SHA reported on success. The shared Nginx and all existing projects stay outside this Compose project.
+`deploy.sh` pulls the four private app images tagged with that SHA, checks that the shared `postgres` and `redis` containers are running on `data_private`, runs migrations and requires exit 0 before starting the API, worker, site and newsroom. It records the SHA after every app health check passes. To roll back, run the script with the previous SHA reported on success. The shared Nginx and all existing projects stay outside this Compose project.
 
 If `migrate` exits non-zero, the script stops before updating the app services. Read `docker compose --project-name factlensv2 -f compose.yaml logs migrate`, fix the cause, then rerun the same SHA.
 

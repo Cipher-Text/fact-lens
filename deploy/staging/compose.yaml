@@ -1,6 +1,7 @@
-# Production stack for factlensv2. The host's shared nginx owns ports 80/443; only the app's
-# web, newsroom and API join its internal_apps network. Data and worker services stay private.
-# Images are pinned to a commit SHA by deploy.sh (IMAGE_TAG).
+# Production stack for factlensv2 (ADR-075). PostgreSQL and Redis are the VM's shared services on
+# data_private, like the other applications on this host; factlensv2 owns only its own database
+# (role factlensv2) and Redis logical DB 3. The host's shared nginx owns ports 80/443: web, newsroom
+# and API join internal_apps. Nothing here publishes a port. Images are pinned to a commit SHA by deploy.sh.
 #
 # Every setting lives in ONE file on the host: FACTLENS_ENV_FILE (default
 # /opt/platform/shared/env/factlensv2/.env, mode 600, never in git or an image). Each service below
@@ -9,45 +10,16 @@
 name: factlensv2
 
 services:
-  postgres:
-    image: postgres:17
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set in the factlensv2 env file}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in the factlensv2 env file}
-      POSTGRES_DB: ${POSTGRES_DB:?set in the factlensv2 env file}
-    networks: [backend]
-    volumes:
-      - pg-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
-  redis:
-    image: redis:7
-    networks: [backend]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    restart: unless-stopped
-
   # The database release step (D5): applies pending migrations and exits. It sees DATABASE_URL and nothing else.
   migrate:
     image: imran110219/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     command: ["node", "dist/release/migrate.js"]
     environment:
       DATABASE_URL: ${DATABASE_URL:?set in the factlensv2 env file}
-    networks: [backend]
+    networks: [data_private]
     healthcheck:
       disable: true
     restart: "no"
-    depends_on:
-      postgres:
-        condition: service_healthy
 
   api:
     image: imran110219/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
@@ -72,14 +44,10 @@ services:
       POLL_HASH_SECRET: ${POLL_HASH_SECRET:?set in the factlensv2 env file}
       ADS_REDIRECT_SECRET: ${ADS_REDIRECT_SECRET:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-    networks: [backend, internal_apps]
+    networks: [backend, data_private, internal_apps]
     depends_on:
       migrate:
         condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     restart: unless-stopped
 
   worker:
@@ -91,7 +59,7 @@ services:
       REDIS_URL: ${REDIS_URL:?set in the factlensv2 env file}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?set in the factlensv2 env file}
       API_BASE_URL: ${API_BASE_URL:?set in the factlensv2 env file}
-    networks: [backend]
+    networks: [backend, data_private]
     depends_on:
       api:
         condition: service_healthy
@@ -126,12 +94,13 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-volumes:
-  pg-data:
-
 networks:
+  # Project-private traffic between the factlensv2 containers (web, newsroom, worker to the API).
   backend:
     name: factlensv2_backend
   internal_apps:
     name: internal_apps
+    external: true
+  data_private:
+    name: data_private
     external: true

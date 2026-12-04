@@ -21,10 +21,10 @@ NETWORK_ARGS=()
 if [[ -n "${BACKUP_DOCKER_NETWORK:-}" ]]; then NETWORK_ARGS=(--network "$BACKUP_DOCKER_NETWORK"); fi
 
 if [[ ! -s "$BACKUP_PASSPHRASE_FILE" ]]; then echo "backup: passphrase file is missing or empty" >&2; exit 1; fi
-if [[ -z "${BACKUP_POSTGRES_CONTAINER:-}" ]]; then
-  BACKUP_POSTGRES_CONTAINER="$(docker compose -f "$HERE/../compose.yaml" ps -q postgres)"
-fi
-if [[ -z "$BACKUP_POSTGRES_CONTAINER" ]]; then echo "backup: the postgres container is not running" >&2; exit 1; fi
+# factlensv2 uses the VM's shared PostgreSQL (ADR-075); back up only its own database.
+BACKUP_POSTGRES_CONTAINER="${BACKUP_POSTGRES_CONTAINER:-postgres}"
+BACKUP_DATABASE="${BACKUP_DATABASE:-factlensv2}"
+if [[ -z "$(docker ps -q --filter "name=^${BACKUP_POSTGRES_CONTAINER}$")" ]]; then echo "backup: the postgres container is not running" >&2; exit 1; fi
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 NAME="factlens-$STAMP.dump.enc"
@@ -40,7 +40,7 @@ echo 'AWS_CONFIG_FILE=/work/aws-config' >> "$WORK/aws.env"
 
 # 1. Dump from the running database (custom format: compressed, restorable selectively).
 docker exec "$BACKUP_POSTGRES_CONTAINER" sh -c \
-  'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner --no-privileges' > "$WORK/db.dump"
+  'pg_dump -U "$POSTGRES_USER" -d "$1" --format=custom --no-owner --no-privileges' sh "$BACKUP_DATABASE" > "$WORK/db.dump"
 
 # 2. Encrypt. The passphrase lives on the host, outside the bucket: keep a copy somewhere safe, or no backup can be read.
 openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt \
