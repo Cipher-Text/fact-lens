@@ -29,7 +29,7 @@ services:
 
   # The database release step (D5): applies pending migrations and exits. It sees DATABASE_URL and nothing else.
   migrate:
-    image: factlens/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
+    image: imran110219/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     command: ["node", "dist/release/migrate.js"]
     env_file: env/migrate.env
     networks: [backend]
@@ -41,7 +41,7 @@ services:
         condition: service_healthy
 
   api:
-    image: factlens/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
+    image: imran110219/factlens-api:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     env_file: env/api.env
     container_name: factlensv2-api
     networks: [backend, internal_apps]
@@ -55,7 +55,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: factlens/factlens-worker:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
+    image: imran110219/factlens-worker:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     env_file: env/worker.env
     container_name: factlensv2-worker
     networks: [backend]
@@ -65,7 +65,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: factlens/factlens-web:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
+    image: imran110219/factlens-web:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     env_file: env/web.env
     container_name: factlensv2-web
     networks: [backend, internal_apps]
@@ -75,7 +75,7 @@ services:
     restart: unless-stopped
 
   newsroom:
-    image: factlens/factlens-newsroom:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
+    image: imran110219/factlens-newsroom:${IMAGE_TAG:?deploy.sh must set IMAGE_TAG}
     env_file: env/newsroom.env
     container_name: factlensv2-newsroom
     networks: [backend, internal_apps]

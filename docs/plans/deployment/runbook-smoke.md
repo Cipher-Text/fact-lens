@@ -35,7 +35,7 @@ openssl rand -hex 32     # POSTGRES_PASSWORD
 The sign-in keys come from the API image, after step 2 builds it:
 
 ```bash
-docker run --rm factlens/factlens-api:<SHA> node dist/auth/keygen.js
+docker run --rm imran110219/factlens-api:<SHA> node dist/auth/keygen.js
 ```
 
 Copy `AUTH_SIGNING_KEY` and `AUTH_ENCRYPTION_KEY` into `env/api.env`. Keep the files on the host only: `deploy/staging/env/*.env` and `deploy/staging/.env` are gitignored.

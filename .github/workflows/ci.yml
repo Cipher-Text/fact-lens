@@ -135,7 +135,7 @@ jobs:
               image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "factlens-$svc:ci"
           done
       # Publish (ADR-072): only the images that passed every check above are pushed, tagged with the commit SHA, to the
-      # private `factlens` namespace on Docker Hub. The login comes from the repository secrets DOCKERHUB_USERNAME and
+      # `imran110219` namespace on Docker Hub. The login comes from the repository secrets DOCKERHUB_USERNAME and
       # DOCKERHUB_TOKEN; the job fails before pushing if either is missing.
       - name: Check the Docker Hub secrets are set
         env:
@@ -154,8 +154,8 @@ jobs:
       - name: Push the images tagged with the commit
         run: |
           for svc in api worker web newsroom; do
-            docker tag "factlens-$svc:ci" "factlens/factlens-$svc:$GITHUB_SHA"
-            docker push "factlens/factlens-$svc:$GITHUB_SHA"
+            docker tag "factlens-$svc:ci" "imran110219/factlens-$svc:$GITHUB_SHA"
+            docker push "imran110219/factlens-$svc:$GITHUB_SHA"
           done
       - name: Log out of Docker Hub
         if: always()

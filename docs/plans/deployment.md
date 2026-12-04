@@ -62,10 +62,10 @@ D1 and the decisions run first. D2 needs D1. D3 and D5 can run in parallel with 
 
 This supersedes the staging-first wording in the tasks above where they differ.
 
-- **Application name: `factlensv2`.** The compose project is `factlensv2`, and on the VM the stack lives in `/opt/platform/apps/factlensv2`. The existing `/opt/platform/apps/factlens` is the previous application and is not changed by this deployment. The Docker Hub repositories keep their names (`factlens/factlens-*`) until the owner decides otherwise.
+- **Application name: `factlensv2`.** The compose project is `factlensv2`, and on the VM the stack lives in `/opt/platform/apps/factlensv2`. The existing `/opt/platform/apps/factlens` is the previous application and is not changed by this deployment. The Docker Hub namespace is `imran110219` (decided by the owner, 4 Dec 2026).
 
 - **One environment and one branch.** Production only, from `main`. The stack in `deploy/staging/` is used as the production stack; a separate staging host is not planned.
-- **Images from Docker Hub.** CI builds `factlens-api`, `factlens-worker`, `factlens-web` and `factlens-newsroom` on `main`, after the tests, and pushes each to Docker Hub, in the private `factlens` namespace (`factlens/factlens-api` and so on), tagged with the commit SHA, after the scans pass. CI logs in with the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. The VM never builds images. Compose pulls the pinned tags instead of building them (`build:` is removed from the production file).
+- **Images from Docker Hub.** CI builds `factlens-api`, `factlens-worker`, `factlens-web` and `factlens-newsroom` on `main`, after the tests, and pushes each to Docker Hub, in the `imran110219` namespace (`imran110219/factlens-api` and so on), tagged with the commit SHA, after the scans pass. CI logs in with the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. The VM never builds images. Compose pulls the pinned tags instead of building them (`build:` is removed from the production file).
 - **One deploy script.** `deploy/staging/deploy.sh` runs on the VM with a 40-character SHA, pulls the pinned images, starts PostgreSQL and Redis, applies migrations and requires exit 0 before starting the apps, waits for health checks, then records the SHA. Rolling back uses the same script with the previous SHA.
 - **Configuration.** Separate service files under `env/` on the VM, never in git or an image. The D3 guard needs each service to see only its own variables, so the API, worker, newsroom, site, migration and database each receive a narrowly scoped file.
 - **Shared ingress (decided 2 Dec 2026, ADR-073).** The VM already runs Nginx for several projects on ports 80 and 443. The Fact Lens Compose project does not publish ports or start another proxy. The site, newsroom and API join the existing `internal_apps` network; data and worker services stay on the isolated `factlensv2_backend` network. Nginx configuration and certificates stay under `/opt/platform/reverse-proxy`.
@@ -73,7 +73,7 @@ This supersedes the staging-first wording in the tasks above where they differ.
 - **Legacy site.** The old cipher-press site is served from a legacy subdomain for a limited number of days after cutover. Its addresses redirect to the new site once the redirect decision is made.
 - **Storage.** The new application uses the same Cloudflare R2 account as the legacy site, in its own bucket `factlens-prodv2` for media. The legacy site's bucket is not used by the new application, and the new application's access key is limited to `factlens-prodv2` (a separate token from the legacy one). There is no separate backup bucket: database backups go to `factlens-prodv2` under the `backups/` prefix, with a lifecycle rule for that prefix only. The media key can reach them too, so the encryption and the host-only passphrase are the protection.
 
-Decided: the Docker Hub namespace is `factlens`, and its repositories are private. Still to decide: the legacy subdomain's name and how many days it stays up; and whether `deploy/staging/` is renamed to `deploy/` (cosmetic).
+Decided: the Docker Hub namespace is `imran110219` (4 Dec 2026), not `factlens`. Still to decide: the legacy subdomain's name and how many days it stays up; and whether `deploy/staging/` is renamed to `deploy/` (cosmetic).
 
 ## Status
 
