@@ -287,19 +287,36 @@ for (const p of PAGES) {
       await page.goto(p.path);
       await waitForSlider(page);
       const s = regions(page);
-      await s.scrollIntoViewIfNeeded();
+      // Centre the row in view, then wait until its position stops moving (the header and
+      // the images settle) before the gesture is aimed at it. Slow runners measured it early.
+      await row(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const settled = async (locator: Locator) => {
+        let last = await box(locator);
+        await expect
+          .poll(async () => {
+            const next = await box(locator);
+            const same =
+              next.x === last.x &&
+              next.y === last.y &&
+              next.width === last.width;
+            last = next;
+            return same;
+          })
+          .toBe(true);
+        return last;
+      };
       const panels = s.locator("[data-region]");
       const [a, b] = await Promise.all([
-        box(panels.nth(0)),
-        box(panels.nth(1)),
+        settled(panels.nth(0)),
+        settled(panels.nth(1)),
       ]);
       const step = b.x - a.x;
-      const rowBox = await box(row(page));
+      const rowBox = await settled(row(page));
       // A touch swipe to the start side (a real finger drag, through the browser).
       const client = await context.newCDPSession(page);
       await client.send("Input.synthesizeScrollGesture", {
         x: rowBox.x + rowBox.width / 2,
-        y: rowBox.y + 100,
+        y: rowBox.y + rowBox.height / 2,
         xDistance: -step,
         yDistance: 0,
         gestureSourceType: "touch",

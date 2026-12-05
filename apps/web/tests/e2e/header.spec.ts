@@ -1105,6 +1105,8 @@ for (const p of PAGES) {
             bar.locator("[data-theme-button]"),
           ];
           for (const control of controls) {
+            // The icon renders after hydration; wait for it rather than measure a blank box.
+            await expect(control.locator("svg")).toBeVisible();
             const b = await box(control);
             expect(
               [Math.round(b.width), Math.round(b.height)],
