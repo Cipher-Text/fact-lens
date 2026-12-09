@@ -31,6 +31,8 @@ RUN pnpm --filter @fact-lens/api... build \
 
 # runtime: production dependencies and built output only, as the unprivileged node user.
 FROM ${NODE_IMAGE} AS runtime
+# Debian security fixes: the pinned base still ships packages with fixed advisories (Trivy, ADR-061).
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./

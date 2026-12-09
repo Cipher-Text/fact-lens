@@ -30,6 +30,8 @@ RUN pnpm --filter @fact-lens/worker... build \
 
 # runtime: production dependencies, built output and the card fonts (assets/), as the node user.
 FROM ${NODE_IMAGE} AS runtime
+# Debian security fixes: the pinned base still ships packages with fixed advisories (Trivy, ADR-061).
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
