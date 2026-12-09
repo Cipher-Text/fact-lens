@@ -16,22 +16,6 @@ import { SearchDialog } from "./SearchDialog";
 import { ThemeButton } from "./ThemeButton";
 import { TopBar } from "./TopBar";
 
-// The NavBar's `fit` (NavBar.tsx), run from the server HTML before hydration, so the items that
-// do not fit are hidden before the first paint. Without it the centred row moves when React
-// hides them after first paint (CLS on slow loads, DR-359, IMP-90). Keep it in step with `fit`.
-const fitNavScript = [
-  "(function(){",
-  "var l=document.querySelector('[data-nav-row] ul');",
-  "if(!l)return;",
-  "var e=Array.prototype.slice.call(l.children);",
-  "e.forEach(function(x){x.hidden=false});",
-  "var f=e[0];",
-  "if(!f||l.getClientRects().length===0)return;",
-  "var t=f.offsetTop;",
-  "e.forEach(function(x){x.hidden=x.offsetTop>t});",
-  "})();",
-].join("");
-
 type Props = {
   lang: Lang;
   /** The current page path without the language prefix, for the language switch. */
@@ -117,7 +101,6 @@ export function SiteHeader({
         }
       />
       <NavBar items={items} label={t.header.mainNav} />
-      <script dangerouslySetInnerHTML={{ __html: fitNavScript }} />
     </>
   );
 }

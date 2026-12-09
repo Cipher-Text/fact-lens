@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getDictionary, isLang, langs, localizedPath } from "@/i18n";
+import { navFitScript } from "@/lib/nav-fit";
 import { readerSizeScript } from "@/lib/reader-size";
 import { storyTimeScript } from "@/lib/story-time";
 import { themeScript } from "@/lib/theme";
@@ -67,6 +68,8 @@ export default async function RootLayout({
       </head>
       <body className="bg-background text-ink">
         {children}
+        {/* Hides the NavBar items that do not fit before the first paint (DR-359, IMP-90). */}
+        <script dangerouslySetInnerHTML={{ __html: navFitScript }} />
         {/* Writes the reader's story times after load (TYP-17, DR-274). */}
         <script
           dangerouslySetInnerHTML={{

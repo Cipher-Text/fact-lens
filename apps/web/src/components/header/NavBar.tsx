@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { Divider } from "@/components/layout/Divider";
+import { navFitStyleId } from "@/lib/nav-fit";
 import { cn } from "@/lib/utils";
 
 import { uiLink } from "./classes";
@@ -42,6 +43,9 @@ export function NavBar({ items, label }: Props) {
     if (!list) return;
 
     const fit = () => {
+      // The pre-hydration rule from the layout script (lib/nav-fit.ts) must not hide items
+      // while this measures; the rule is replaced by the `hidden` state below.
+      document.getElementById(navFitStyleId)?.remove();
       const entries = Array.from(list.children) as HTMLElement[];
       entries.forEach((li) => (li.hidden = false));
       const first = entries[0];
