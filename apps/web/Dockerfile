@@ -4,7 +4,7 @@
 # FACTLENS_API_URL is read at build time: next.config.ts turns it into rewrites() when `next build` runs,
 # the site also reads it at run time (lib/api/client.ts, proxy.ts), so set the same value on the running container.
 
-ARG NODE_IMAGE=node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+ARG NODE_IMAGE=node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true

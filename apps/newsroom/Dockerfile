@@ -3,7 +3,7 @@
 #   docker build -f apps/newsroom/Dockerfile -t factlens-newsroom .
 # Secrets are not baked in: SESSION_SECRET, API_BASE_URL and the rest come from the platform at run time.
 
-ARG NODE_IMAGE=node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+ARG NODE_IMAGE=node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
