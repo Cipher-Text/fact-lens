@@ -39,8 +39,15 @@ const WIDTHS = [
   320, 360, 600, 767, 768, 834, 1024, 1180, 1279, 1280, 1366, 1440, 1920,
 ];
 
+// Waits for the element to have a box: a control can be swapped during hydration (the theme
+// icon), so a single read can see it between the two renders.
 async function box(locator: Locator) {
-  const b = await locator.boundingBox();
+  const read = () => locator.boundingBox();
+  let b = await read();
+  for (let attempt = 0; !b && attempt < 50; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    b = await read();
+  }
   if (!b) throw new Error("element has no box");
   return b;
 }
