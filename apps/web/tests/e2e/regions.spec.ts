@@ -347,13 +347,23 @@ for (const p of PAGES) {
         "swipe before",
         JSON.stringify(await swipeDiagnostics(page, point)),
       );
+      // Raw touch events (touchStart, touchMove steps, touchEnd): the finger drag the browser
+      // scrolls from. The scroll gesture helper did not move the row on the CI runner.
       const client = await context.newCDPSession(page);
-      await client.send("Input.synthesizeScrollGesture", {
-        x: point.x,
-        y: point.y,
-        xDistance: -step,
-        yDistance: 0,
-        gestureSourceType: "touch",
+      const steps = 12;
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: point.x, y: point.y }],
+      });
+      for (let i = 1; i <= steps; i++) {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: point.x - (step * i) / steps, y: point.y }],
+        });
+      }
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
       });
       try {
         await expect.poll(() => scrollLeft(page)).toBeGreaterThan(step / 2);
