@@ -1446,14 +1446,36 @@ for (const p of PAGES) {
           // (IMP-91, tajmin's choice on 18 Oct 2026).
           await page.route(/\.woff2$/, (route) => route.abort());
           await page.addInitScript(() => {
-            (window as unknown as { __cls: number }).__cls = 0;
+            const w = window as unknown as {
+              __cls: number;
+              __shifts: { value: number; sources: string[] }[];
+            };
+            w.__cls = 0;
+            w.__shifts = [];
             new PerformanceObserver((list) => {
               for (const entry of list.getEntries() as unknown as {
                 value: number;
                 hadRecentInput: boolean;
-              }[])
-                if (!entry.hadRecentInput)
-                  (window as unknown as { __cls: number }).__cls += entry.value;
+                sources?: {
+                  node?: Element | null;
+                  previousRect?: DOMRectReadOnly;
+                  currentRect?: DOMRectReadOnly;
+                }[];
+              }[]) {
+                if (entry.hadRecentInput) continue;
+                w.__cls += entry.value;
+                // Diagnostics: which element moved, and whether it is in the nav row.
+                w.__shifts.push({
+                  value: entry.value,
+                  sources: (entry.sources ?? []).map((s) => {
+                    const n = s.node;
+                    const name = n
+                      ? `${n.tagName.toLowerCase()}#${n.id}.${String(n.className).slice(0, 80)} nav:${Boolean(n.closest("[data-nav-row]"))}`
+                      : "no node";
+                    return `${name} ${JSON.stringify(s.previousRect)} -> ${JSON.stringify(s.currentRect)}`;
+                  }),
+                });
+              }
             }).observe({ type: "layout-shift", buffered: true });
           });
           await page.goto(p.path);
@@ -1476,6 +1498,7 @@ for (const p of PAGES) {
               main: document.querySelector("main")!.getBoundingClientRect().top,
               items,
               cls: (window as unknown as { __cls?: number }).__cls ?? 0,
+              shifts: (window as unknown as { __shifts?: unknown[] }).__shifts ?? [],
             };
           });
           return { page, context, result };
@@ -1486,6 +1509,9 @@ for (const p of PAGES) {
         expect(off.result.nav).toBe(45);
         expect(on.result.nav).toBe(off.result.nav);
         expect(on.result.main).toBe(off.result.main);
+        // Diagnostics: the elements that moved during load (CI-only failure, see the log).
+        if (on.result.cls !== 0)
+          console.log("NavBar CLS shifts", JSON.stringify(on.result.shifts));
         expect(on.result.cls).toBe(0);
         // Without JavaScript the items that wrap are cut off whole, below the row.
         for (const item of off.result.items)

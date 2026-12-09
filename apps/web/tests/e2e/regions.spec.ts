@@ -66,6 +66,32 @@ async function waitForSlider(page: Page) {
 const scrollLeft = (page: Page) =>
   row(page).evaluate((el) => Math.round(el.scrollLeft));
 
+// What the browser sees at the gesture point and how the row scrolls. Logged by the swipe
+// test so a CI failure shows the cause (CI-only: the test passes locally).
+const swipeDiagnostics = (page: Page, point: { x: number; y: number }) =>
+  row(page).evaluate((el, pt) => {
+    const hit = document.elementFromPoint(pt.x, pt.y);
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return {
+      point: pt,
+      hit: hit
+        ? `${hit.tagName.toLowerCase()}#${hit.id}.${String(hit.className).slice(0, 120)}`
+        : null,
+      hitInRow: hit ? el.contains(hit) : false,
+      rect: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
+      scrollLeft: el.scrollLeft,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      overflowX: style.overflowX,
+      touchAction: style.touchAction,
+      scrollSnapType: style.scrollSnapType,
+      pointerEvents: style.pointerEvents,
+      inert: el.closest("[inert]") !== null,
+      viewport: { w: innerWidth, h: innerHeight, scrollY: scrollY },
+    };
+  }, point);
+
 // A column is a fraction of a pixel wide at 1024 (3 in view): allow one pixel.
 const expectScroll = (page: Page, target: number) =>
   expect
@@ -313,15 +339,31 @@ for (const p of PAGES) {
       const step = b.x - a.x;
       const rowBox = await settled(row(page));
       // A touch swipe to the start side (a real finger drag, through the browser).
-      const client = await context.newCDPSession(page);
-      await client.send("Input.synthesizeScrollGesture", {
+      const point = {
         x: rowBox.x + rowBox.width / 2,
         y: rowBox.y + rowBox.height / 2,
+      };
+      console.log(
+        "swipe before",
+        JSON.stringify(await swipeDiagnostics(page, point)),
+      );
+      const client = await context.newCDPSession(page);
+      await client.send("Input.synthesizeScrollGesture", {
+        x: point.x,
+        y: point.y,
         xDistance: -step,
         yDistance: 0,
         gestureSourceType: "touch",
       });
-      await expect.poll(() => scrollLeft(page)).toBeGreaterThan(step / 2);
+      try {
+        await expect.poll(() => scrollLeft(page)).toBeGreaterThan(step / 2);
+      } catch (error) {
+        console.log(
+          "swipe after",
+          JSON.stringify(await swipeDiagnostics(page, point)),
+        );
+        throw error;
+      }
       await expect
         .poll(async () => {
           const left = await scrollLeft(page);
