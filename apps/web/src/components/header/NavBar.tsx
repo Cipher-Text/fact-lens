@@ -113,7 +113,7 @@ export function NavBar({ items, label }: Props) {
       <div className="shell" data-nav-shell>
         <ul
           ref={listRef}
-          className="flex max-h-(--nav-row-height) min-h-(--nav-row-height) flex-wrap items-center justify-center gap-x-7 overflow-hidden"
+          className="flex max-h-(--nav-row-height) min-h-(--nav-row-height) flex-wrap items-center justify-start gap-x-7 overflow-hidden"
         >
           {items.map((item) => (
             <li key={item.id}>
