@@ -36,6 +36,12 @@ describe('loadApiEnv', () => {
     expect(() => loadApiEnv({ ...base, API_PORT: '70000' })).toThrow(/API_PORT/);
   });
 
+  it('sets how long a newsroom sign-in lasts, from 1 hour to 30 days', () => {
+    expect(loadApiEnv(base).SESSION_HOURS).toBe(8);
+    expect(loadApiEnv({ ...base, SESSION_HOURS: '720' }).SESSION_HOURS).toBe(720);
+    for (const bad of ['0', '721', '1.5', 'many']) expect(() => loadApiEnv({ ...base, SESSION_HOURS: bad })).toThrow(/SESSION_HOURS/);
+  });
+
   it('loads database-only config without REDIS_URL', () => {
     expect(loadDatabaseEnv({ DATABASE_URL: base.DATABASE_URL }).DATABASE_URL).toBe(base.DATABASE_URL);
     expect(() => loadDatabaseEnv({})).toThrow(/DATABASE_URL/);

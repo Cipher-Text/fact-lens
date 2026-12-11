@@ -11,7 +11,7 @@ import { PG_POOL } from '../db/pool';
 import { withTransaction } from '../db/transaction';
 import { verifyAgainstDummy, verifyPassword } from './credentials';
 import {
-  ATTEMPTS_PER_MINUTE, CHALLENGE_SECONDS, DEV_ACCOUNT_DOMAIN, LOCK_AFTER_FAILURES, LOCK_SECONDS, SESSION_SECONDS, SIGNIN_OPTIONS, type SignInOptions,
+  ATTEMPTS_PER_MINUTE, CHALLENGE_SECONDS, DEV_ACCOUNT_DOMAIN, LOCK_AFTER_FAILURES, LOCK_SECONDS, sessionSecondsOf, SIGNIN_OPTIONS, type SignInOptions,
 } from './sign-in.options';
 import { decryptSecret } from './tokens';
 import { hashRefreshToken, issueAccessToken, newRefreshToken } from './tokens';
@@ -193,7 +193,7 @@ export class SignInService {
       if (!(await recordSecondFactor(db))) return null;
       await db.query('UPDATE app_user SET failed_sign_ins = 0, last_sign_in_at = now() WHERE id = $1', [userId]);
       const session = await db.query<{ id: string; expires_at: Date }>(
-        `INSERT INTO auth_session (user_id, expires_at) VALUES ($1, now() + make_interval(secs => $2)) RETURNING id, expires_at`, [userId, SESSION_SECONDS]);
+        `INSERT INTO auth_session (user_id, expires_at) VALUES ($1, now() + make_interval(secs => $2)) RETURNING id, expires_at`, [userId, sessionSecondsOf(opts)]);
       const refresh = newRefreshToken();
       await db.query('INSERT INTO auth_refresh_token (token_hash, session_id) VALUES ($1, $2)', [refresh.hash, session.rows[0]!.id]);
       const issued = await this.access(db, userId, session.rows[0]!.expires_at.getTime(), opts);

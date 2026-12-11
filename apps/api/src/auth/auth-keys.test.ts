@@ -4,6 +4,7 @@ import { generateKeyPair, SignJWT } from 'jose';
 import { startTestApp } from '../test-harness';
 import { bootstrapAdmin } from './bootstrap';
 import { generateAuthSettings, signInOptionsFromEnv } from './auth-keys';
+import { sessionSecondsOf } from './sign-in.options';
 import { combineVerifiers, createTokenVerifier, type TokenVerifier } from './token-verifier';
 
 const adminUrl = process.env.TEST_DATABASE_URL;
@@ -44,6 +45,13 @@ describe('sign-in keys from the environment', () => {
       AUTH_ISSUER: 'https://api.test/',
       NEWSROOM_BASE_URL: 'https://newsroom.test',
     }))).toThrow();
+  });
+
+  it('sets the session lifetime from SESSION_HOURS, 8 hours by default', () => {
+    const settings = generateAuthSettings();
+    const common = { ...settings, AUTH_ISSUER: 'https://api.test/', NEWSROOM_BASE_URL: 'https://newsroom.test' };
+    expect(sessionSecondsOf(signInOptionsFromEnv(envWith(common))!)).toBe(8 * 3600);
+    expect(sessionSecondsOf(signInOptionsFromEnv(envWith({ ...common, SESSION_HOURS: '720' }))!)).toBe(30 * 24 * 3600);
   });
 
   it('sets the cookie flag from the environment', () => {

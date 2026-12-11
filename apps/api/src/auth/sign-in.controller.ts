@@ -5,11 +5,11 @@ import { Public } from './decorators';
 import { parse } from '../common/http';
 import { limiterAddress, TRUST_PROXY } from '../common/reader-address';
 import { SignInService, type Issued } from './sign-in.service';
-import { REFRESH_COOKIE, SESSION_SECONDS, type SignInOptions, SIGNIN_OPTIONS } from './sign-in.options';
+import { REFRESH_COOKIE, SESSION_SECONDS, sessionSecondsOf, type SignInOptions, SIGNIN_OPTIONS } from './sign-in.options';
 
 /** The refresh cookie: HTTP-only, same-site, and only on the auth paths. Secure when the site runs over HTTPS. */
-function setRefreshCookie(reply: FastifyReply, token: string, sessionEndsAt: number | undefined, secure: boolean): void {
-  const maxAge = sessionEndsAt ? Math.max(0, Math.floor((sessionEndsAt - Date.now()) / 1000)) : SESSION_SECONDS;
+function setRefreshCookie(reply: FastifyReply, token: string, sessionEndsAt: number | undefined, secure: boolean, fallbackSeconds: number): void {
+  const maxAge = sessionEndsAt ? Math.max(0, Math.floor((sessionEndsAt - Date.now()) / 1000)) : fallbackSeconds;
   const parts = [`${REFRESH_COOKIE}=${token}`, 'Path=/auth', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAge}`];
   if (secure) parts.push('Secure');
   void reply.header('set-cookie', parts.join('; '));
@@ -100,7 +100,7 @@ export class SignInController {
 
   private finish<T extends SignInResult | SignedIn>(issued: Issued<T>, reply: FastifyReply): T {
     void reply.header('cache-control', 'no-store');
-    if (issued.refreshToken) setRefreshCookie(reply, issued.refreshToken, issued.sessionEndsAt, this.options?.secureCookies ?? false);
+    if (issued.refreshToken) setRefreshCookie(reply, issued.refreshToken, issued.sessionEndsAt, this.options?.secureCookies ?? false, this.options ? sessionSecondsOf(this.options) : SESSION_SECONDS);
     return issued.body;
   }
 }

@@ -106,6 +106,8 @@ export const apiEnvSchema = z.object({
   TRUST_PROXY: z.stringbool().default(false),
   /** Development only (ADR-064): lets the newsroom sign in as a seeded dev account without a password or a code. Refused in production. */
   DEV_QUICK_LOGIN: z.stringbool().default(false),
+  /** How long a newsroom sign-in lasts, in hours, from the password and code step (ADR-076). Default 8; at most 720 (30 days). */
+  SESSION_HOURS: z.coerce.number().int().min(1).max(720).default(8),
 }).superRefine((env, ctx) => {
   if (env.STORAGE_DRIVER === 's3') {
     for (const key of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {

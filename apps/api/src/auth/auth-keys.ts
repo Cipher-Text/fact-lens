@@ -28,5 +28,6 @@ export function signInOptionsFromEnv(env: ApiEnv): SignInOptions | null {
     secureCookies: env.NODE_ENV === 'production',
     newsroomUrl: env.NEWSROOM_BASE_URL,
     devQuickLogin: env.DEV_QUICK_LOGIN,
+    sessionSeconds: env.SESSION_HOURS * 3600,
   };
 }

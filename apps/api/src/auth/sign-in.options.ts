@@ -23,6 +23,8 @@ export interface SignInOptions {
   newsroomUrl: string;
   /** Sign-in attempts from one address per minute. Defaults to ATTEMPTS_PER_MINUTE. */
   attemptsPerMinute?: number;
+  /** How long one sign-in lasts, in seconds. Defaults to SESSION_SECONDS (8 hours); the environment sets it with SESSION_HOURS (ADR-076). */
+  sessionSeconds?: number;
   /** Development only (ADR-064): the dev sign-in endpoints work. Off, they answer 404. Refused in production by the environment check. */
   devQuickLogin?: boolean;
 }
@@ -31,6 +33,10 @@ export const SIGNIN_OPTIONS = Symbol('SIGNIN_OPTIONS');
 
 /** The lifetime of a sign-in and of the code step (docs/plans/auth-in-app.md, the defaults). */
 export const SESSION_SECONDS = 8 * 3600;
+/** The lifetime of a sign-in under these options: SESSION_HOURS when it is set, else the default. */
+export function sessionSecondsOf(options: Pick<SignInOptions, 'sessionSeconds'>): number {
+  return options.sessionSeconds ?? SESSION_SECONDS;
+}
 export const CHALLENGE_SECONDS = 5 * 60;
 export const LOCK_AFTER_FAILURES = 5;
 export const LOCK_SECONDS = 15 * 60;

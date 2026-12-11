@@ -33,6 +33,7 @@ services:
       AUTH_ENCRYPTION_KEY: ${AUTH_ENCRYPTION_KEY:?set in the factlensv2 env file}
       AUTH_ISSUER: ${AUTH_ISSUER:?set in the factlensv2 env file}
       NEWSROOM_BASE_URL: ${NEWSROOM_BASE_URL:?set in the factlensv2 env file}
+      SESSION_HOURS: ${SESSION_HOURS:-8}
       STORAGE_DRIVER: ${STORAGE_DRIVER:?set in the factlensv2 env file}
       S3_ENDPOINT: ${S3_ENDPOINT:?set in the factlensv2 env file}
       S3_REGION: ${S3_REGION:?set in the factlensv2 env file}

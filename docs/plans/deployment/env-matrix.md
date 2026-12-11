@@ -39,6 +39,7 @@ Columns: **API** (`apps/api`), **Worker** (`apps/worker`), **Newsroom** (`apps/n
 | `AUTH_SIGNING_KEY`, `AUTH_ENCRYPTION_KEY` | S, req | — | — | — | `pnpm --filter @fact-lens/api auth:keygen`; the encryption key is 32 bytes |
 | `AUTH_ISSUER`, `NEWSROOM_BASE_URL` | req | — | req (`NEWSROOM_BASE_URL`) | — | public `https` addresses of the API and the newsroom |
 | `AUTH_AUDIENCE` | default | — | — | — | `fact-lens-api` |
+| `SESSION_HOURS` | default | — | — | — | how long a newsroom sign-in lasts, 1 to 720 hours; default 8; factlensv2 production sets 720 (ADR-076) |
 | `STORAGE_DRIVER` | req (`s3`) | — | — | — | `s3` is required in production |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE` | req (bucket) | — | — | — | the R2 endpoint, `auto`, the bucket name (`factlens-prodv2` for media; a key limited to that bucket), `false` |
 | `FS_STORAGE_DIR` | — | — | — | — | development only (`fs` driver) |
