@@ -23,15 +23,23 @@ const retryPolicy: Partial<Record<JobType, { attempts: number; delay: number }>>
 };
 const defaultPolicy = { attempts: 5, delay: 1000 };
 
+/**
+ * How long finished jobs stay in Redis. Every job gets this, including the ones a job scheduler creates on its own
+ * (a scheduler's job template has no options of its own, so without this every tick left a completed job behind for
+ * ever, about 7,000 keys a day). Failed jobs stay a week so an operator can inspect them (dead-letter visibility).
+ */
+export const finishedJobRetention: Pick<JobsOptions, 'removeOnComplete' | 'removeOnFail'> = {
+  removeOnComplete: { age: 3600, count: 1000 },
+  removeOnFail: { age: 7 * 24 * 3600 },
+};
+
 export function jobOptions(type: JobType, jobId: string): JobsOptions {
   const { attempts, delay } = retryPolicy[type] ?? defaultPolicy;
   return {
     jobId,
     attempts,
     backoff: { type: 'exponential', delay, jitter: 0.5 },
-    removeOnComplete: { age: 3600, count: 1000 },
-    // Failed jobs stay a week so an operator can inspect them (dead-letter visibility).
-    removeOnFail: { age: 7 * 24 * 3600 },
+    ...finishedJobRetention,
   };
 }
 
