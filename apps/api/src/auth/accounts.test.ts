@@ -197,6 +197,39 @@ describe.skipIf(!adminUrl)('account administration (database)', () => {
     expect((await t.anonymous('POST', '/auth/sign-in', { email: 'own-pw@example.org', password: NEW })).statusCode).toBe(200);
   });
 
+  it('takes no code guesses from a locked account, even with a challenge that was issued before the lock', async () => {
+    const acc = await onboarded('locked-code@example.org');
+    const challenge = json(await t.anonymous('POST', '/auth/sign-in', { email: 'locked-code@example.org', password: PASSWORD })).challengeToken as string;
+    for (let i = 0; i < 5; i += 1) expect((await t.anonymous('POST', '/auth/mfa', { challengeToken: challenge, code: '000000' })).statusCode).toBe(401);
+    const row = await t.db.pool.query('SELECT locked_until FROM app_user WHERE id = $1', [acc.id]);
+    expect(row.rows[0].locked_until).not.toBeNull();
+    const right = codeAt(acc.secret, stepAt(Math.floor(Date.now() / 1000)) + 1);
+    expect((await t.anonymous('POST', '/auth/mfa', { challengeToken: challenge, code: right })).statusCode).toBe(401);
+    expect((await t.anonymous('POST', '/auth/mfa/recovery', { challengeToken: challenge, recoveryCode: acc.recoveryCodes[0] })).statusCode).toBe(401);
+  });
+
+  it('counts wrong current passwords in "change my password" towards the lockout', async () => {
+    const acc = await onboarded('locked-own@example.org');
+    const change = (currentPassword: string) => t.call({
+      method: 'PUT', url: '/me/password', roles: ['reporter'], sub: acc.id, body: { currentPassword, newPassword: 'yet another long uncommon phrase' },
+    });
+    for (let i = 0; i < 4; i += 1) expect((await change('wrong password number ' + i)).status).toBe(400);
+    expect((await change('wrong password number 5')).status).toBe(429);
+    expect((await change(PASSWORD)).status).toBe(429);
+    expect((await signIn('locked-own@example.org')).statusCode).toBe(401);
+  });
+
+  it('ends an access token when its sign-in is revoked, not only when it expires', async () => {
+    const acc = await onboarded('revoked-token@example.org');
+    const challenge = json(await t.anonymous('POST', '/auth/sign-in', { email: 'revoked-token@example.org', password: PASSWORD })).challengeToken as string;
+    const signedIn = await t.anonymous('POST', '/auth/mfa', { challengeToken: challenge, code: codeAt(acc.secret, stepAt(Math.floor(Date.now() / 1000)) + 1) });
+    const token = json(signedIn).accessToken as string;
+    const get = () => t.app.inject({ method: 'GET', url: '/news', headers: { authorization: 'Bearer ' + token } });
+    expect((await get()).statusCode).toBe(200);
+    await t.call({ method: 'PUT', url: `/accounts/${acc.id}/password`, roles: ['admin'], body: { newPassword: 'a changed long uncommon phrase' } });
+    expect((await get()).statusCode).toBe(401);
+  });
+
   it('refuses to turn on an account that has not finished setting up', async () => {
     const made = await invite('unfinished@example.org');
     const res = await t.call({ method: 'PUT', url: `/accounts/${made.body.userId}/status`, roles: ['admin'], body: { status: 'active' } });

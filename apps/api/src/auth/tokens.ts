@@ -23,6 +23,8 @@ export interface AccessTokenInput {
   roles: string[];
   /** True once the second factor has been checked in this sign-in. */
   mfa: boolean;
+  /** The sign-in (auth_session) this token belongs to. Ending the sign-in ends the token at once. */
+  sessionId?: string;
   /** The moment the sign-in itself ends; the token never outlives it. */
   sessionEndsAt: number;
   now?: number;
@@ -31,7 +33,7 @@ export interface AccessTokenInput {
 export async function issueAccessToken(input: AccessTokenInput): Promise<{ token: string; expiresAt: number }> {
   const now = input.now ?? Math.floor(Date.now() / 1000);
   const expiresAt = Math.min(now + ACCESS_TOKEN_SECONDS, Math.floor(input.sessionEndsAt / 1000));
-  const token = await new SignJWT({ roles: input.roles, amr: input.mfa ? ['pwd', 'mfa'] : ['pwd'] })
+  const token = await new SignJWT({ roles: input.roles, amr: input.mfa ? ['pwd', 'mfa'] : ['pwd'], ...(input.sessionId ? { sid: input.sessionId } : {}) })
     .setProtectedHeader({ alg: 'ES256' })
     .setIssuer(input.issuer)
     .setAudience(input.audience)

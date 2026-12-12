@@ -10,6 +10,8 @@ import { GEMINI_OPTIONS, GeminiService } from './ai/gemini.service';
 import { AuthModule } from './auth/auth.module';
 import { MeController } from './auth/me.controller';
 import { OwnPasswordController } from './auth/own-password.controller';
+import { OwnMfaController } from './auth/own-mfa.controller';
+import { MfaPolicyService } from './auth/mfa-policy.service';
 import { FeatureFlagsController } from './config/feature-flags.controller';
 import { ConfigValuesController } from './config/values.controller';
 import { AdsController } from './ads/ads.controller';
@@ -62,7 +64,7 @@ import type { Pool } from 'pg';
 
 @Module({
   imports: [DatabaseModule, AuthModule],
-  controllers: [AdsController, AdsPublicController, CardsController, PublicAnalyticsController, AnalyticsController, PublicSiteController, PollsController, PublicPollsController, InboxController, AiController, HealthController, MeController, FeatureFlagsController, ConfigValuesController, NewsController, PublicNewsController, CollabController, InternalController, ReferenceController, ContributorsController, MediaController, TaxonomyController, PublicTaxonomyController, LocalesController, PublicSearchController, TrendingController, PublicTrendingController, SignInController, AccountsController, InvitationsController, OwnPasswordController],
+  controllers: [AdsController, AdsPublicController, CardsController, PublicAnalyticsController, AnalyticsController, PublicSiteController, PollsController, PublicPollsController, InboxController, AiController, HealthController, MeController, FeatureFlagsController, ConfigValuesController, NewsController, PublicNewsController, CollabController, InternalController, ReferenceController, ContributorsController, MediaController, TaxonomyController, PublicTaxonomyController, LocalesController, PublicSearchController, TrendingController, PublicTrendingController, SignInController, AccountsController, InvitationsController, OwnPasswordController, OwnMfaController],
   providers: [
     { provide: SITE_INFO, useFactory: () => siteFromEnv(loadApiEnv()) },
     { provide: INTERNAL_TOKEN, useFactory: () => loadApiEnv().INTERNAL_API_TOKEN ?? null },
@@ -96,6 +98,7 @@ import type { Pool } from 'pg';
     { provide: ADS_OPTIONS, useFactory: () => ({ redirectSecret: loadApiEnv().ADS_REDIRECT_SECRET ?? null }) },
     SignInService,
     AccountsService,
+    MfaPolicyService,
     // Read from the environment; with no AUTH_* settings sign-in answers 503.
     { provide: SIGNIN_OPTIONS, useFactory: () => signInOptionsFromEnv(loadApiEnv()) },
     TaxonomyService,

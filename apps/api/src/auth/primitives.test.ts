@@ -110,6 +110,20 @@ describe('access tokens and refresh tokens', () => {
     expect(expiresAt).toBe((now + 15 * 60) * 1000);
   });
 
+  it('records the sign-in in the token, and marks a password-only token as having no second factor', async () => {
+    const { publicKey, privateKey } = await generateKeyPair('ES256');
+    const verifier = createTokenVerifier({
+      issuer, audience, keys: createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: 'ES256' }] }),
+    });
+    const sessionId = '3f1c2a90-7d1e-4c55-9d7e-0a1b2c3d4e5f';
+    const { token } = await issueAccessToken({
+      key: privateKey, issuer, audience, subject: 'user-1', roles: [], mfa: false, sessionId, sessionEndsAt: Date.now() + 3600_000,
+    });
+    const payload = await verifier.verify(token);
+    expect(payload.sid).toBe(sessionId);
+    expect(payload.amr).toEqual(['pwd']);
+  });
+
   it('never lets an access token outlive the sign-in it belongs to', async () => {
     const { privateKey } = await generateKeyPair('ES256');
     const now = Math.floor(Date.now() / 1000);

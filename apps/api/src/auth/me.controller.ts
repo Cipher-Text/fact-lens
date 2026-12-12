@@ -6,6 +6,7 @@ import { CurrentPrincipal } from './decorators';
 export class MeController {
   @Get()
   me(@CurrentPrincipal() principal: Principal): Principal {
-    return principal;
+    const { sessionId: _internal, ...visible } = principal;
+    return visible;
   }
 }

@@ -57,6 +57,8 @@ import { SignInService } from './auth/sign-in.service';
 import { AccountsService } from './auth/accounts.service';
 import { AccountsController, InvitationsController } from './auth/accounts.controller';
 import { OwnPasswordController } from './auth/own-password.controller';
+import { OwnMfaController } from './auth/own-mfa.controller';
+import { MfaPolicyService } from './auth/mfa-policy.service';
 import { SIGNIN_OPTIONS, type SignInOptions } from './auth/sign-in.options';
 import { PublicTrendingController, TrendingController } from './search/trending.controller';
 
@@ -107,14 +109,14 @@ export async function startTestApp<S extends ObjectStorage = MemoryStorage>(
       .setIssuer(ISSUER).setAudience(AUDIENCE).setExpirationTime('5m').sign(privateKey);
 
   @Module({
-    controllers: [AdsController, AdsPublicController, CardsController, PublicAnalyticsController, AnalyticsController, PublicSiteController, PollsController, PublicPollsController, InboxController, AiController, NewsController, PublicNewsController, CollabController, InternalController, ReferenceController, ContributorsController, MediaController, TaxonomyController, PublicTaxonomyController, LocalesController, PublicSearchController, TrendingController, PublicTrendingController, SignInController, AccountsController, InvitationsController, OwnPasswordController],
+    controllers: [AdsController, AdsPublicController, CardsController, PublicAnalyticsController, AnalyticsController, PublicSiteController, PollsController, PublicPollsController, InboxController, AiController, NewsController, PublicNewsController, CollabController, InternalController, ReferenceController, ContributorsController, MediaController, TaxonomyController, PublicTaxonomyController, LocalesController, PublicSearchController, TrendingController, PublicTrendingController, SignInController, AccountsController, InvitationsController, OwnPasswordController, OwnMfaController],
     providers: [
       { provide: INTERNAL_TOKEN, useValue: opts.internalToken === undefined ? TEST_INTERNAL_TOKEN : opts.internalToken },
       { provide: GEMINI_OPTIONS, useValue: opts.gemini ?? { apiKey: null, model: 'test-model' } }, GeminiService,
       { provide: SITE_INFO, useValue: { social: { links: [{ network: 'x', url: 'https://x.com/factlens' }] }, contact: { email: 'desk@factlens.example', phone: null, address: null } } },
       { provide: REDIS_CLIENT, useValue: redis }, { provide: VIEWS_OPTIONS, useValue: viewsOptions }, ViewsService, AnalyticsService,
       { provide: PG_POOL, useValue: db.pool }, AuditService, AuthService, AuthorizationService,
-      NewsService, ReadNextService, SearchService, TrendingService, AdsService, AdsPublicService, { provide: ADS_OPTIONS, useValue: { redirectSecret: 'test-ads-redirect-secret-0123456789' } }, SignInService, AccountsService, { provide: SIGNIN_OPTIONS, useValue: opts.signIn ?? null }, TaxonomyService, CommentsService, AssignmentsService, SourcesService, InboxService, PollsService, MediaService, CardsService, CardRequestsService,
+      NewsService, ReadNextService, SearchService, TrendingService, AdsService, AdsPublicService, { provide: ADS_OPTIONS, useValue: { redirectSecret: 'test-ads-redirect-secret-0123456789' } }, SignInService, AccountsService, MfaPolicyService, { provide: SIGNIN_OPTIONS, useValue: opts.signIn ?? null }, TaxonomyService, CommentsService, AssignmentsService, SourcesService, InboxService, PollsService, MediaService, CardsService, CardRequestsService,
       { provide: POLL_OPTIONS, useValue: opts.polls ?? { secret: 'test-poll-secret-0123456789abcdef0123456789' } },
       { provide: OBJECT_STORAGE, useValue: storage },
       { provide: MEDIA_OPTIONS, useValue: { maxBytes: opts.maxUploadBytes ?? 10 * 1024 * 1024 } },

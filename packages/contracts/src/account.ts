@@ -117,8 +117,30 @@ export type AccountStatusChange = z.infer<typeof accountStatusChangeSchema>;
 export const adminPasswordSetSchema = z.object({ newPassword: passwordSchema }).strict();
 export type AdminPasswordSet = z.infer<typeof adminPasswordSetSchema>;
 
-/** Accepting an invitation returns the authenticator setup and a short-lived token for confirming it. */
-export const invitationAcceptedSchema = mfaEnrolmentSchema.extend({ enrolmentToken: z.string().min(1) });
+/** Whether the authenticator app is required for everyone, or each person chooses (docs/plans/account-mfa-options.md). */
+export const mfaPolicies = ['required', 'optional'] as const;
+export const mfaPolicySchema = z.enum(mfaPolicies);
+export type MfaPolicy = z.infer<typeof mfaPolicySchema>;
+
+/** The policy as an administrator reads it and changes it. */
+export const mfaPolicyBodySchema = z.object({ policy: mfaPolicySchema }).strict();
+export type MfaPolicyBody = z.infer<typeof mfaPolicyBodySchema>;
+
+/** A person's own authenticator status. `canTurnOff` is true only when it is on and the policy lets people choose. */
+export const mfaStatusSchema = z.object({ enabled: z.boolean(), policy: mfaPolicySchema, canTurnOff: z.boolean() });
+export type MfaStatus = z.infer<typeof mfaStatusSchema>;
+
+/** Turning one's own authenticator off needs two proofs: the current password and a current code (or a recovery code). */
+export const mfaDisableSchema = z
+  .object({ currentPassword: z.string().min(1).max(256), code: z.union([mfaCodeSchema, recoveryCodeSchema]) })
+  .strict();
+export type MfaDisable = z.infer<typeof mfaDisableSchema>;
+
+/**
+ * Accepting an invitation returns the authenticator setup and a short-lived token for confirming it. `mfaOptional` is
+ * true when the policy lets the person skip the setup: they are already active and can sign in with the password alone.
+ */
+export const invitationAcceptedSchema = mfaEnrolmentSchema.extend({ enrolmentToken: z.string().min(1), mfaOptional: z.boolean() });
 export type InvitationAccepted = z.infer<typeof invitationAcceptedSchema>;
 
 /** Confirming the authenticator app: the enrolment token from the step before, and the first code from the app. */

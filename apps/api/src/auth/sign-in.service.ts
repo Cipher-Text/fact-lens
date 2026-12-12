@@ -10,8 +10,10 @@ import { REDIS_CLIENT, VIEWS_OPTIONS, type ViewsOptions } from '../analytics/vie
 import { PG_POOL } from '../db/pool';
 import { withTransaction } from '../db/transaction';
 import { verifyAgainstDummy, verifyPassword } from './credentials';
+import { isLocked, registerFailure } from './lockout';
+import { MfaPolicyService } from './mfa-policy.service';
 import {
-  ATTEMPTS_PER_MINUTE, CHALLENGE_SECONDS, DEV_ACCOUNT_DOMAIN, LOCK_AFTER_FAILURES, LOCK_SECONDS, sessionSecondsOf, SIGNIN_OPTIONS, type SignInOptions,
+  ATTEMPTS_PER_MINUTE, CHALLENGE_SECONDS, DEV_ACCOUNT_DOMAIN, sessionSecondsOf, SIGNIN_OPTIONS, type SignInOptions,
 } from './sign-in.options';
 import { decryptSecret } from './tokens';
 import { hashRefreshToken, issueAccessToken, newRefreshToken } from './tokens';
@@ -41,6 +43,7 @@ export class SignInService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis | null,
     @Inject(VIEWS_OPTIONS) private readonly views: ViewsOptions,
     @Inject(SIGNIN_OPTIONS) private readonly options: SignInOptions | null,
+    @Inject(MfaPolicyService) private readonly policy: MfaPolicyService,
   ) {}
 
   /** The password step. Returns a code challenge when the password is right; never says which part was wrong. */
@@ -56,7 +59,7 @@ export class SignInService {
       await this.auditAnonymous('auth.sign_in_failed', { reason: user ? 'not_active' : 'unknown_account' }, ip);
       throw new UnauthorizedException(BAD_SIGN_IN);
     }
-    if (user.locked_until && user.locked_until.getTime() > Date.now()) {
+    if (isLocked(user.locked_until)) {
       await verifyPassword(password, user.password_hash);
       await this.audit.record({ actorType: 'system', action: 'auth.sign_in_failed', objectType: 'account', objectId: user.id, metadata: { reason: 'locked' } });
       throw new UnauthorizedException(BAD_SIGN_IN);
@@ -67,6 +70,9 @@ export class SignInService {
     }
     const factor = await this.pool.query<{ confirmed_at: Date | null }>('SELECT confirmed_at FROM mfa_factor WHERE user_id = $1', [user.id]);
     if (!factor.rows[0]?.confirmed_at) {
+      // Without an authenticator app a person signs in with the password alone only when the policy lets people choose.
+      // The session then says it checked no second factor, so privileged actions stay closed to it.
+      if ((await this.policy.get()) === 'optional') return this.complete(user.id, ip, false, async () => true);
       await this.audit.record({ actorType: 'system', action: 'auth.sign_in_failed', objectType: 'account', objectId: user.id, metadata: { reason: 'mfa_not_set_up' } });
       throw new UnauthorizedException(BAD_SIGN_IN);
     }
@@ -87,11 +93,16 @@ export class SignInService {
     const opts = this.configured();
     await this.limit(ip);
     const userId = await this.challengeSubject(challengeToken);
-    const { rows } = await this.pool.query<{ secret_encrypted: Buffer; last_used_step: string | null; status: string; failed_sign_ins: number }>(
-      `SELECT f.secret_encrypted, f.last_used_step, u.status, u.failed_sign_ins
+    const { rows } = await this.pool.query<{ secret_encrypted: Buffer; last_used_step: string | null; status: string; locked_until: Date | null }>(
+      `SELECT f.secret_encrypted, f.last_used_step, u.status, u.locked_until
          FROM mfa_factor f JOIN app_user u ON u.id = f.user_id WHERE f.user_id = $1 AND f.confirmed_at IS NOT NULL`, [userId]);
     const row = rows[0];
     if (!row || row.status !== 'active') throw new UnauthorizedException(SIGN_IN_AGAIN);
+    // A locked account takes no more guesses, from the code step either: the lock is on the account, not on the password.
+    if (isLocked(row.locked_until)) {
+      await this.audit.record({ actorType: 'system', action: 'auth.sign_in_failed', objectType: 'account', objectId: userId, metadata: { reason: 'locked' } });
+      throw new UnauthorizedException(BAD_CODE);
+    }
     const secret = decryptSecret(row.secret_encrypted, opts.encryptionKey).toString('utf8');
     const lastStep = row.last_used_step === null ? null : Number(row.last_used_step);
     const step = verifyCode(secret, code, Math.floor(Date.now() / 1000), lastStep);
@@ -99,7 +110,7 @@ export class SignInService {
       await this.failed(userId, 'code');
       throw new UnauthorizedException(BAD_CODE);
     }
-    return this.complete(userId, ip, async (db) => {
+    return this.complete(userId, ip, true, async (db) => {
       const used = await db.query('UPDATE mfa_factor SET last_used_step = $2 WHERE user_id = $1 AND (last_used_step IS NULL OR last_used_step < $2)', [userId, step]);
       return (used.rowCount ?? 0) === 1;
     });
@@ -110,6 +121,12 @@ export class SignInService {
     this.configured();
     await this.limit(ip);
     const userId = await this.challengeSubject(challengeToken);
+    const state = await this.pool.query<{ status: string; locked_until: Date | null }>('SELECT status, locked_until FROM app_user WHERE id = $1', [userId]);
+    if (!state.rows[0] || state.rows[0].status !== 'active') throw new UnauthorizedException(SIGN_IN_AGAIN);
+    if (isLocked(state.rows[0].locked_until)) {
+      await this.audit.record({ actorType: 'system', action: 'auth.sign_in_failed', objectType: 'account', objectId: userId, metadata: { reason: 'locked' } });
+      throw new UnauthorizedException(BAD_CODE);
+    }
     const codes = await this.pool.query<{ id: string; code_hash: string }>(
       'SELECT id, code_hash FROM mfa_recovery_code WHERE user_id = $1 AND used_at IS NULL', [userId]);
     let matched: string | null = null;
@@ -123,7 +140,7 @@ export class SignInService {
       await this.failed(userId, 'recovery_code');
       throw new UnauthorizedException(BAD_CODE);
     }
-    return this.complete(userId, ip, async (db) => {
+    return this.complete(userId, ip, true, async (db) => {
       const used = await db.query('UPDATE mfa_recovery_code SET used_at = now() WHERE id = $1 AND used_at IS NULL', [matched]);
       return (used.rowCount ?? 0) === 1;
     });
@@ -138,9 +155,9 @@ export class SignInService {
     if (!token) throw new UnauthorizedException(SIGN_IN_AGAIN);
     const outcome = await withTransaction(this.pool, async (db) => {
       const { rows } = await db.query<{
-        session_id: string; user_id: string; used_at: Date | null; expires_at: Date; revoked_at: Date | null; status: string;
+        session_id: string; user_id: string; used_at: Date | null; expires_at: Date; revoked_at: Date | null; status: string; second_factor: boolean;
       }>(
-        `SELECT s.id AS session_id, s.user_id, r.used_at, s.expires_at, s.revoked_at, u.status
+        `SELECT s.id AS session_id, s.user_id, r.used_at, s.expires_at, s.revoked_at, u.status, s.second_factor
            FROM auth_refresh_token r JOIN auth_session s ON s.id = r.session_id JOIN app_user u ON u.id = s.user_id
           WHERE r.token_hash = $1 FOR UPDATE OF s`, [hashRefreshToken(token)]);
       const row = rows[0];
@@ -158,7 +175,8 @@ export class SignInService {
       const next = newRefreshToken();
       await db.query('INSERT INTO auth_refresh_token (token_hash, session_id) VALUES ($1, $2)', [next.hash, row.session_id]);
       await db.query('UPDATE auth_session SET last_used_at = now() WHERE id = $1', [row.session_id]);
-      const issued = await this.access(db, row.user_id, row.expires_at.getTime(), opts);
+      // The session remembers whether it checked a second factor, so a refresh never upgrades a password-only sign-in.
+      const issued = await this.access(db, row.user_id, row.session_id, row.expires_at.getTime(), opts, row.second_factor);
       return { issued, refreshToken: next.token, sessionEndsAt: row.expires_at.getTime() };
     });
     if ('reused' in outcome || 'refused' in outcome) throw new UnauthorizedException(SIGN_IN_AGAIN);
@@ -187,19 +205,22 @@ export class SignInService {
   }
 
   /** Starts a sign-in for an account that has passed both steps: a session, a refresh token and an access token. */
-  private async complete(userId: string, ip: string | null, recordSecondFactor: (db: PoolClient | Pool) => Promise<boolean>): Promise<Issued<SignedIn>> {
+  private async complete(
+    userId: string, ip: string | null, secondFactor: boolean, recordSecondFactor: (db: PoolClient | Pool) => Promise<boolean>,
+  ): Promise<Issued<SignedIn>> {
     const opts = this.configured();
     const outcome = await withTransaction(this.pool, async (db) => {
       if (!(await recordSecondFactor(db))) return null;
       await db.query('UPDATE app_user SET failed_sign_ins = 0, last_sign_in_at = now() WHERE id = $1', [userId]);
       const session = await db.query<{ id: string; expires_at: Date }>(
-        `INSERT INTO auth_session (user_id, expires_at) VALUES ($1, now() + make_interval(secs => $2)) RETURNING id, expires_at`, [userId, sessionSecondsOf(opts)]);
+        `INSERT INTO auth_session (user_id, expires_at, second_factor) VALUES ($1, now() + make_interval(secs => $2), $3) RETURNING id, expires_at`,
+        [userId, sessionSecondsOf(opts), secondFactor]);
       const refresh = newRefreshToken();
       await db.query('INSERT INTO auth_refresh_token (token_hash, session_id) VALUES ($1, $2)', [refresh.hash, session.rows[0]!.id]);
-      const issued = await this.access(db, userId, session.rows[0]!.expires_at.getTime(), opts);
+      const issued = await this.access(db, userId, session.rows[0]!.id, session.rows[0]!.expires_at.getTime(), opts, secondFactor);
       await this.audit.record({
         actorType: 'human', actorId: userId, action: 'auth.sign_in', objectType: 'account', objectId: userId,
-        metadata: { sessionId: session.rows[0]!.id, ip: this.addressHash(ip) },
+        metadata: { sessionId: session.rows[0]!.id, ip: this.addressHash(ip), secondFactor },
       }, db);
       return { issued, refreshToken: refresh.token, sessionEndsAt: session.rows[0]!.expires_at.getTime() };
     });
@@ -207,11 +228,12 @@ export class SignInService {
     return { body: outcome.issued, refreshToken: outcome.refreshToken, sessionEndsAt: outcome.sessionEndsAt };
   }
 
-  private async access(db: PoolClient | Pool, userId: string, sessionEndsAt: number, opts: SignInOptions): Promise<SignedIn> {
+  /** An access token for a sign-in. `secondFactor` says whether this sign-in checked a code; it decides the token's `mfa` claim. */
+  private async access(db: PoolClient | Pool, userId: string, sessionId: string, sessionEndsAt: number, opts: SignInOptions, secondFactor: boolean): Promise<SignedIn> {
     const roles = await db.query<{ role_key: string }>('SELECT role_key FROM user_role WHERE user_id = $1 ORDER BY role_key', [userId]);
     const { token, expiresAt } = await issueAccessToken({
       key: opts.privateKey, issuer: opts.issuer, audience: opts.audience, subject: userId,
-      roles: roles.rows.map((r) => r.role_key), mfa: true, sessionEndsAt,
+      roles: roles.rows.map((r) => r.role_key), mfa: secondFactor, sessionId, sessionEndsAt,
     });
     return {
       status: 'signed_in', accessToken: token, accessExpiresAt: new Date(expiresAt).toISOString(), sessionExpiresAt: new Date(sessionEndsAt).toISOString(),
@@ -265,7 +287,8 @@ export class SignInService {
       actorType: 'human', actorId: account.id, action: 'auth.dev_sign_in', objectType: 'account', objectId: account.id,
       metadata: { ip: this.addressHash(ip) },
     }, this.pool);
-    return this.complete(account.id, ip, async () => true);
+    // The dev sign-in counts as a second-factor sign-in, so privileged actions work in development (ADR-064).
+    return this.complete(account.id, ip, true, async () => true);
   }
 
   private requireDevQuickLogin(): void {
@@ -280,13 +303,7 @@ export class SignInService {
   /** One failed step counts towards the lockout. Five in a row lock the account for 15 minutes. */
   private async failed(userId: string, reason: 'password' | 'code' | 'recovery_code'): Promise<void> {
     await withTransaction(this.pool, async (db) => {
-      const { rows } = await db.query<{ failed_sign_ins: number }>(
-        'UPDATE app_user SET failed_sign_ins = failed_sign_ins + 1 WHERE id = $1 RETURNING failed_sign_ins', [userId]);
-      const count = rows[0]?.failed_sign_ins ?? 0;
-      const locking = count >= LOCK_AFTER_FAILURES;
-      if (locking) {
-        await db.query('UPDATE app_user SET failed_sign_ins = 0, locked_until = now() + make_interval(secs => $2) WHERE id = $1', [userId, LOCK_SECONDS]);
-      }
+      const { locked: locking } = await registerFailure(db, userId);
       await this.audit.record({
         actorType: 'system', action: locking ? 'auth.locked' : 'auth.sign_in_failed', objectType: 'account', objectId: userId,
         metadata: { reason },

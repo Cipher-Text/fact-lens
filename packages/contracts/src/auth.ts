@@ -18,6 +18,8 @@ export const principalSchema = z.object({
   roles: z.array(z.string()),
   capabilities: z.array(capabilitySchema),
   mfa: z.boolean(),
+  /** The sign-in this token belongs to (backend-issued tokens only). Internal: not sent to the browser by /me. */
+  sessionId: z.string().optional(),
 });
 export type Principal = z.infer<typeof principalSchema>;
 

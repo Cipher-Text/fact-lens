@@ -1,9 +1,10 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
-  BadRequestException, ConflictException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException,
+  BadRequestException, ConflictException, HttpException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import type {
-  Account, AccountRoles, AccountStatusChange, AdminPasswordSet, Invitation, InvitationAccepted, InvitationCreate, PasswordChange, RecoveryCodes, RoleOption,
+  Account, AccountRoles, AccountStatusChange, AdminPasswordSet, Invitation, InvitationAccepted, InvitationCreate, MfaDisable, MfaEnrolment, MfaPolicy, MfaStatus,
+  PasswordChange, RecoveryCodes, RoleOption,
 } from '@fact-lens/contracts';
 import { jwtVerify, SignJWT } from 'jose';
 import type { Pool, PoolClient } from 'pg';
@@ -12,7 +13,9 @@ import type { Actor } from '../common/http';
 import { PG_POOL } from '../db/pool';
 import { withTransaction } from '../db/transaction';
 import { hashPassword, isCommonPassword, verifyPassword } from './credentials';
-import { SIGNIN_OPTIONS, type SignInOptions } from './sign-in.options';
+import { isLocked, registerFailure } from './lockout';
+import { MfaPolicyService } from './mfa-policy.service';
+import { DEV_ACCOUNT_DOMAIN, SIGNIN_OPTIONS, type SignInOptions } from './sign-in.options';
 import { decryptSecret, encryptSecret, hashRefreshToken } from './tokens';
 import { newSecret, otpauthUrl, verifyCode } from './totp';
 
@@ -37,6 +40,7 @@ export class AccountsService {
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(SIGNIN_OPTIONS) private readonly options: SignInOptions | null,
+    @Inject(MfaPolicyService) private readonly policy: MfaPolicyService,
   ) {}
 
   /** The roles that exist, by name, for choosing roles when inviting or changing an account. */
@@ -107,6 +111,7 @@ export class AccountsService {
     if (isCommonPassword(password)) throw new BadRequestException({ message: 'Choose a less common password.', reason: 'common_password' });
     const hash = await hashPassword(password);
     const secret = newSecret();
+    const optional = (await this.policy.get()) === 'optional';
     const enrolment = await withTransaction(this.pool, async (db) => {
       const { rows } = await db.query<{ id: string; user_id: string; expires_at: Date; used_at: Date | null }>(
         'SELECT id, user_id, expires_at, used_at FROM auth_invitation WHERE token_hash = $1 FOR UPDATE', [hashRefreshToken(token)]);
@@ -120,7 +125,9 @@ export class AccountsService {
         throw new BadRequestException({ message: 'This invitation is no longer valid. Ask for a new one.', reason: 'invalid_invitation' });
       }
       await db.query('UPDATE auth_invitation SET used_at = now() WHERE id = $1', [inv.id]);
-      await db.query(`UPDATE app_user SET password_hash = $2, status = 'invited', failed_sign_ins = 0, locked_until = NULL WHERE id = $1`, [inv.user_id, hash]);
+      // Where people may choose, the account is active at once and the authenticator setup can be skipped; otherwise it
+      // stays invited until the setup is confirmed.
+      await db.query(`UPDATE app_user SET password_hash = $2, status = $3, failed_sign_ins = 0, locked_until = NULL WHERE id = $1`, [inv.user_id, hash, optional ? 'active' : 'invited']);
       await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [inv.user_id]);
       await db.query(
         `INSERT INTO mfa_factor (user_id, secret_encrypted, confirmed_at) VALUES ($1, $2, NULL)
@@ -141,6 +148,7 @@ export class AccountsService {
       secret,
       otpauthUrl: otpauthUrl(secret, await this.emailOf(enrolment), ISSUER_NAME),
       enrolmentToken,
+      mfaOptional: optional,
     };
   }
 
@@ -204,14 +212,22 @@ export class AccountsService {
    */
   async changeOwnPassword(userId: string, input: PasswordChange, actor: Actor): Promise<void> {
     if (isCommonPassword(input.newPassword)) throw new BadRequestException({ message: 'Choose a less common password.', reason: 'common_password' });
-    const { rows } = await this.pool.query<{ id: string; password_hash: string | null; status: string }>(
-      'SELECT id, password_hash, status FROM app_user WHERE id::text = $1', [userId]);
+    const { rows } = await this.pool.query<{ id: string; password_hash: string | null; status: string; locked_until: Date | null }>(
+      'SELECT id, password_hash, status, locked_until FROM app_user WHERE id::text = $1', [userId]);
     const user = rows[0];
     if (!user || !user.password_hash || user.status !== 'active') throw new NotFoundException('Not found');
+    // A locked account takes no more guesses here either, so this form is not a way round the lockout.
+    if (isLocked(user.locked_until)) throw new HttpException('Too many wrong attempts. Try again later.', 429);
     if (!(await verifyPassword(input.currentPassword, user.password_hash))) {
-      await this.audit.record({
-        actorType: 'human', actorId: userId, action: 'account.password_change_failed', objectType: 'account', objectId: user.id, requestId: actor.requestId,
+      const { locked } = await withTransaction(this.pool, async (db) => {
+        const outcome = await registerFailure(db, user.id);
+        await this.audit.record({
+          actorType: 'human', actorId: userId, action: outcome.locked ? 'auth.locked' : 'account.password_change_failed', objectType: 'account',
+          objectId: user.id, requestId: actor.requestId, metadata: { reason: 'current_password' },
+        }, db);
+        return outcome;
       });
+      if (locked) throw new HttpException('Too many wrong attempts. Try again later.', 429);
       throw new BadRequestException({ message: 'The current password is not correct.', reason: 'wrong_password' });
     }
     const hash = await hashPassword(input.newPassword);
@@ -260,7 +276,8 @@ export class AccountsService {
         await db.query('UPDATE auth_invitation SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
       } else {
         const factor = await db.query('SELECT 1 FROM mfa_factor WHERE user_id = $1 AND confirmed_at IS NOT NULL', [userId]);
-        if (!user.password_hash || !factor.rows[0]) {
+        const needsFactor = (await this.policy.get(db)) === 'required';
+        if (!user.password_hash || (needsFactor && !factor.rows[0])) {
           throw new ConflictException({ message: 'This account has not finished setting up.', reason: 'not_ready' });
         }
         await db.query(`UPDATE app_user SET status = 'active', failed_sign_ins = 0, locked_until = NULL WHERE id = $1`, [userId]);
@@ -268,6 +285,209 @@ export class AccountsService {
       await this.audit.record({
         actorType: 'human', actorId: actor.principal.subject, action: input.status === 'disabled' ? 'account.disabled' : 'account.enabled',
         objectType: 'account', objectId: userId, requestId: actor.requestId,
+      }, db);
+    });
+    return this.one(userId);
+  }
+
+  // ---------------------------------------------------------------- the authenticator policy and each person's choice
+
+  /** The policy in force, for the administrator's panel. */
+  currentPolicy(): Promise<MfaPolicy> {
+    return this.policy.get();
+  }
+
+  /**
+   * Changes the policy. Moving to `required` is refused while an active account has no confirmed authenticator,
+   * because that account could not sign in afterwards (the dev sign-in accounts do not count: they never use the
+   * password step). They set theirs up first, from Your account.
+   */
+  async changePolicy(next: MfaPolicy, actor: Actor): Promise<MfaPolicy> {
+    if (next === 'required') {
+      const { rows } = await this.pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM app_user u
+          WHERE u.status = 'active' AND lower(u.email) NOT LIKE '%@' || $1
+            AND NOT EXISTS (SELECT 1 FROM mfa_factor f WHERE f.user_id = u.id AND f.confirmed_at IS NOT NULL)`, [DEV_ACCOUNT_DOMAIN]);
+      const without = rows[0]?.n ?? 0;
+      if (without > 0) {
+        throw new ConflictException({
+          message: `${without} active ${without === 1 ? 'account has' : 'accounts have'} no authenticator app yet. They need to turn it on first, or they could not sign in.`,
+          reason: 'accounts_without_mfa',
+        });
+      }
+    }
+    return this.policy.set(next, actor);
+  }
+
+  /** The signed-in person's own authenticator status. */
+  async mfaStatus(userId: string): Promise<MfaStatus> {
+    const { rows } = await this.pool.query<{ enabled: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM mfa_factor f WHERE f.user_id = u.id AND f.confirmed_at IS NOT NULL) AS enabled FROM app_user u WHERE u.id::text = $1`, [userId]);
+    if (!rows[0]) throw new NotFoundException('Not found');
+    const policy = await this.policy.get();
+    return { enabled: rows[0].enabled, policy, canTurnOff: rows[0].enabled && policy === 'optional' };
+  }
+
+  /** Starts turning on the authenticator for the signed-in person: a new secret, not active until a code confirms it. */
+  async startOwnEnrolment(userId: string): Promise<MfaEnrolment> {
+    const opts = this.configured();
+    const secret = newSecret();
+    const email = await this.pool.query<{ id: string; email: string }>(`SELECT id, email FROM app_user WHERE id::text = $1 AND status = 'active'`, [userId]);
+    const user = email.rows[0];
+    if (!user) throw new NotFoundException('Not found');
+    const saved = await this.pool.query(
+      `INSERT INTO mfa_factor (user_id, secret_encrypted, confirmed_at) VALUES ($1, $2, NULL)
+       ON CONFLICT (user_id) DO UPDATE SET secret_encrypted = EXCLUDED.secret_encrypted, last_used_step = NULL
+        WHERE mfa_factor.confirmed_at IS NULL`,
+      [user.id, encryptSecret(Buffer.from(secret, 'utf8'), opts.encryptionKey)]);
+    if ((saved.rowCount ?? 0) === 0) throw new ConflictException({ message: 'The authenticator app is already on.', reason: 'already_confirmed' });
+    return { secret, otpauthUrl: otpauthUrl(secret, user.email, ISSUER_NAME) };
+  }
+
+  /**
+   * Confirms the authenticator the signed-in person started. They get ten recovery codes, shown once, and every sign-in
+   * of the account ends (this one included), so the next one asks for a code. A wrong code counts towards the lockout.
+   */
+  async confirmOwnEnrolment(userId: string, code: string, actor: Actor): Promise<RecoveryCodes> {
+    const opts = this.configured();
+    const { rows } = await this.pool.query<{ id: string; secret_encrypted: Buffer; confirmed_at: Date | null; last_used_step: string | null; locked_until: Date | null }>(
+      `SELECT u.id, f.secret_encrypted, f.confirmed_at, f.last_used_step, u.locked_until
+         FROM mfa_factor f JOIN app_user u ON u.id = f.user_id WHERE u.id::text = $1 AND u.status = 'active'`, [userId]);
+    const row = rows[0];
+    if (!row) throw new NotFoundException('Not found');
+    if (row.confirmed_at) throw new ConflictException({ message: 'The authenticator app is already on.', reason: 'already_confirmed' });
+    if (isLocked(row.locked_until)) throw new HttpException('Too many wrong attempts. Try again later.', 429);
+    const secret = decryptSecret(row.secret_encrypted, opts.encryptionKey).toString('utf8');
+    const step = verifyCode(secret, code, Math.floor(Date.now() / 1000), row.last_used_step === null ? null : Number(row.last_used_step));
+    if (step === null) {
+      const { locked } = await registerFailure(this.pool, row.id);
+      if (locked) throw new HttpException('Too many wrong attempts. Try again later.', 429);
+      throw new BadRequestException({ message: 'The code is not correct.', reason: 'wrong_code' });
+    }
+    const codes = Array.from({ length: RECOVERY_CODES }, () => newRecoveryCode());
+    const hashes = await Promise.all(codes.map((c) => hashPassword(c)));
+    await withTransaction(this.pool, async (db) => {
+      await db.query('UPDATE mfa_factor SET confirmed_at = now(), last_used_step = $2 WHERE user_id = $1', [row.id, step]);
+      await db.query('DELETE FROM mfa_recovery_code WHERE user_id = $1', [row.id]);
+      for (const hash of hashes) await db.query('INSERT INTO mfa_recovery_code (user_id, code_hash) VALUES ($1, $2)', [row.id, hash]);
+      await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [row.id]);
+      await this.audit.record({
+        actorType: 'human', actorId: userId, action: 'account.mfa_confirmed', objectType: 'account', objectId: row.id, requestId: actor.requestId,
+        metadata: { self: true },
+      }, db);
+    });
+    return { recoveryCodes: codes };
+  }
+
+  /**
+   * Turns the signed-in person's own authenticator off. Only where the policy lets people choose, and only with two
+   * proofs: the current password and a current code (or a recovery code). Wrong proofs count towards the lockout. The
+   * authenticator and the recovery codes are deleted and every sign-in of the account ends.
+   */
+  async disableOwnMfa(userId: string, input: MfaDisable, actor: Actor): Promise<void> {
+    if ((await this.policy.get()) !== 'optional') {
+      throw new ConflictException({ message: 'The authenticator app is required here, so it cannot be turned off.', reason: 'mfa_required_by_policy' });
+    }
+    const proof = await this.proveSecondFactor(userId, input, actor, 'account.mfa_disable_failed');
+    await withTransaction(this.pool, async (db) => {
+      await db.query('DELETE FROM mfa_recovery_code WHERE user_id = $1', [proof.id]);
+      await db.query('DELETE FROM mfa_factor WHERE user_id = $1', [proof.id]);
+      await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [proof.id]);
+      await this.audit.record({
+        actorType: 'human', actorId: userId, action: 'account.mfa_disabled', objectType: 'account', objectId: proof.id, requestId: actor.requestId,
+        metadata: { self: true, proof: proof.recoveryId ? 'recovery_code' : 'code' },
+      }, db);
+    });
+  }
+
+  /**
+   * Makes ten new recovery codes for the signed-in person, replacing the old ones (a lost list, or most of them used).
+   * Needs the current password and a current code from the app (a recovery code also works, and is then spent with the
+   * rest). Shown once. The person stays signed in. Wrong proofs count towards the lockout.
+   */
+  async regenerateRecoveryCodes(userId: string, input: MfaDisable, actor: Actor): Promise<RecoveryCodes> {
+    const proof = await this.proveSecondFactor(userId, input, actor, 'account.recovery_codes_failed');
+    const codes = Array.from({ length: RECOVERY_CODES }, () => newRecoveryCode());
+    const hashes = await Promise.all(codes.map((c) => hashPassword(c)));
+    await withTransaction(this.pool, async (db) => {
+      // The code used is recorded so it cannot be used again for another step.
+      if (proof.step !== null) await db.query('UPDATE mfa_factor SET last_used_step = $2 WHERE user_id = $1', [proof.id, proof.step]);
+      await db.query('DELETE FROM mfa_recovery_code WHERE user_id = $1', [proof.id]);
+      for (const hash of hashes) await db.query('INSERT INTO mfa_recovery_code (user_id, code_hash) VALUES ($1, $2)', [proof.id, hash]);
+      await this.audit.record({
+        actorType: 'human', actorId: userId, action: 'account.recovery_codes_regenerated', objectType: 'account', objectId: proof.id,
+        requestId: actor.requestId, metadata: { proof: proof.recoveryId ? 'recovery_code' : 'code' },
+      }, db);
+    });
+    return { recoveryCodes: codes };
+  }
+
+  /**
+   * Two proofs from the signed-in person: the current password and a current authenticator code (or an unused recovery
+   * code). A locked account takes no guesses; a wrong proof counts towards the lockout and is audited as `failedAction`.
+   * Returns the account id, the time step of the code used (if any) and the recovery code used (if any).
+   */
+  private async proveSecondFactor(userId: string, input: MfaDisable, actor: Actor, failedAction: string): Promise<{ id: string; step: number | null; recoveryId: string | null }> {
+    const opts = this.configured();
+    const { rows } = await this.pool.query<{ id: string; password_hash: string | null; locked_until: Date | null; secret_encrypted: Buffer | null; last_used_step: string | null }>(
+      `SELECT u.id, u.password_hash, u.locked_until, f.secret_encrypted, f.last_used_step
+         FROM app_user u LEFT JOIN mfa_factor f ON f.user_id = u.id AND f.confirmed_at IS NOT NULL
+        WHERE u.id::text = $1 AND u.status = 'active'`, [userId]);
+    const user = rows[0];
+    if (!user || !user.password_hash) throw new NotFoundException('Not found');
+    if (!user.secret_encrypted) throw new ConflictException({ message: 'The authenticator app is not on.', reason: 'not_enabled' });
+    if (isLocked(user.locked_until)) throw new HttpException('Too many wrong attempts. Try again later.', 429);
+
+    let recoveryId: string | null = null;
+    let step: number | null = null;
+    let proven = await verifyPassword(input.currentPassword, user.password_hash);
+    if (proven) {
+      if (/^\d{6}$/.test(input.code)) {
+        const secret = decryptSecret(user.secret_encrypted, opts.encryptionKey).toString('utf8');
+        step = verifyCode(secret, input.code, Math.floor(Date.now() / 1000), user.last_used_step === null ? null : Number(user.last_used_step));
+        proven = step !== null;
+      } else {
+        const codes = await this.pool.query<{ id: string; code_hash: string }>('SELECT id, code_hash FROM mfa_recovery_code WHERE user_id = $1 AND used_at IS NULL', [user.id]);
+        for (const c of codes.rows) {
+          if (await verifyPassword(input.code, c.code_hash)) { recoveryId = c.id; break; }
+        }
+        proven = recoveryId !== null;
+      }
+    }
+    if (!proven) {
+      const { locked } = await withTransaction(this.pool, async (db) => {
+        const outcome = await registerFailure(db, user.id);
+        await this.audit.record({
+          actorType: 'human', actorId: userId, action: outcome.locked ? 'auth.locked' : failedAction, objectType: 'account',
+          objectId: user.id, requestId: actor.requestId, metadata: { reason: 'proof' },
+        }, db);
+        return outcome;
+      });
+      if (locked) throw new HttpException('Too many wrong attempts. Try again later.', 429);
+      throw new BadRequestException({ message: 'The password or the code is not correct.', reason: 'wrong_proof' });
+    }
+    return { id: user.id, step, recoveryId };
+  }
+
+  /**
+   * An administrator removes another account's authenticator (a lost phone) where people may choose. The account's
+   * sign-ins end; it can then sign in with its password and set a new authenticator up. Where the authenticator is
+   * required the way back in is a new setup link, so this is refused. An administrator turns their own off themselves.
+   */
+  async resetMfa(userId: string, actor: Actor): Promise<Account> {
+    if ((await this.policy.get()) !== 'optional') {
+      throw new ConflictException({ message: 'The authenticator app is required here. Send a new setup link instead.', reason: 'mfa_required_by_policy' });
+    }
+    if (userId === actor.principal.subject) {
+      throw new BadRequestException({ message: 'Turn off your own authenticator from your account page.', reason: 'own_account' });
+    }
+    await withTransaction(this.pool, async (db) => {
+      await this.requireUser(db, userId);
+      await db.query('DELETE FROM mfa_recovery_code WHERE user_id = $1', [userId]);
+      await db.query('DELETE FROM mfa_factor WHERE user_id = $1', [userId]);
+      await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+      await this.audit.record({
+        actorType: 'human', actorId: actor.principal.subject, action: 'account.mfa_reset', objectType: 'account', objectId: userId, requestId: actor.requestId,
       }, db);
     });
     return this.one(userId);

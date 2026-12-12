@@ -5,6 +5,7 @@ import { createPool } from '../db/pool';
 import { parse } from '../common/http';
 import { invitationCreateSchema } from '@fact-lens/contracts';
 import { AccountsService } from './accounts.service';
+import { MfaPolicyService } from './mfa-policy.service';
 import { signInOptionsFromEnv } from './auth-keys';
 import type { SignInOptions } from './sign-in.options';
 
@@ -17,7 +18,8 @@ export async function bootstrapAdmin(pool: Pool, options: SignInOptions, email: 
   const input = parse(invitationCreateSchema, { email, displayName, roleKeys: ['admin'] });
   const existing = await pool.query(`SELECT 1 FROM user_role WHERE role_key = 'admin' LIMIT 1`);
   if (existing.rows[0]) throw new Error('An administrator already exists. Ask them to invite you from the newsroom.');
-  const accounts = new AccountsService(pool, new AuditService(pool), options);
+  const audit = new AuditService(pool);
+  const accounts = new AccountsService(pool, audit, options, new MfaPolicyService(pool, audit));
   const invitation = await accounts.invite(input, {
     principal: { subject: 'bootstrap', roles: [], capabilities: [], mfa: true },
     requestId: 'bootstrap',

@@ -58,6 +58,6 @@ export class AuthService {
     const capabilities = await grantedCapabilities(this.store, roles);
     const amr = Array.isArray(payload.amr) ? payload.amr : [];
     const mfa = amr.some((m) => typeof m === 'string' && MFA_METHODS.has(m));
-    return { subject, roles, capabilities, mfa };
+    return { subject, roles, capabilities, mfa, ...(typeof payload.sid === 'string' ? { sessionId: payload.sid } : {}) };
   }
 }

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Optional, Param, ParseUUIDPipe, Post, Put, Req, Res } from '@nestjs/common';
 import {
-  accountRolesSchema, accountStatusChangeSchema, adminPasswordSetSchema, enrolmentConfirmSchema, invitationAcceptSchema, invitationCreateSchema,
-  type Account, type Invitation, type RoleOption, type InvitationAccepted, type Principal, type RecoveryCodes,
+  accountRolesSchema, accountStatusChangeSchema, adminPasswordSetSchema, mfaPolicyBodySchema, enrolmentConfirmSchema, invitationAcceptSchema, invitationCreateSchema,
+  type Account, type Invitation, type MfaPolicyBody, type RoleOption, type InvitationAccepted, type Principal, type RecoveryCodes,
 } from '@fact-lens/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { parse } from '../common/http';
@@ -28,6 +28,18 @@ export class AccountsController {
     return this.accounts.roleOptions();
   }
 
+  /** Whether the authenticator app is required for everyone or each person chooses. */
+  @Get('policy')
+  policy(): Promise<MfaPolicyBody> {
+    return this.accounts.currentPolicy().then((policy) => ({ policy }));
+  }
+
+  /** Changes that policy. Audited. Moving to `required` is refused while an active account has no authenticator yet. */
+  @Put('policy')
+  async setPolicy(@Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest): Promise<MfaPolicyBody> {
+    return { policy: await this.accounts.changePolicy(parse(mfaPolicyBodySchema, body).policy, actorOf(p, req)) };
+  }
+
   /** Invites a new person. The one-time link is returned here, once, for the administrator to pass on. */
   @Post('invitations')
   invite(@Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest): Promise<Invitation> {
@@ -44,6 +56,13 @@ export class AccountsController {
   @Put(':id/password')
   password(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest): Promise<Account> {
     return this.accounts.setPassword(id, parse(adminPasswordSetSchema, body), actorOf(p, req));
+  }
+
+  /** Removes another account's authenticator (a lost phone) where people may choose. */
+  @Post(':id/mfa/reset')
+  @HttpCode(200)
+  resetMfa(@Param('id', ParseUUIDPipe) id: string, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest): Promise<Account> {
+    return this.accounts.resetMfa(id, actorOf(p, req));
   }
 
   @Put(':id/roles')
