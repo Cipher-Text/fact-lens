@@ -2,23 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { announce } from '@/lib/announce';
 import { bff } from '@/lib/client';
+import { describeLimit, LIMIT_HINTS, limitLabel } from '@/lib/config';
 import { submitWith } from '@/lib/form';
 import { buttonClass, Field, inputClass, Notice } from './ui';
-
-/** Plain names for the limits the configuration screen lists. The API decides which keys may be edited. */
-const LIMIT_LABELS: Record<string, string> = {
-  'rate_limit.login': 'Sign-in attempts from one address',
-  'rate_limit.search': 'Search requests from one address',
-  'rate_limit.upload': 'Uploads from one account',
-  'rate_limit.news_view_beacon': 'Article view counts from one address',
-  'rate_limit.card_generation': 'Card requests from one account',
-};
-
-/** What the screen tells an editor beside a limit, when the limit has a floor. */
-const LIMIT_HINTS: Record<string, string> = {
-  'rate_limit.login': 'At most 20 attempts a minute from one address. A lower number tightens sign-in; a higher one is refused.',
-};
 
 /**
  * One rate limit: the number of requests and the window they are counted in. The version it was opened at is sent
@@ -41,17 +29,19 @@ export function RateLimitEditor({ configKey, version, limit, windowSeconds }: {
     start(async () => {
       const res = await bff('PUT', `config/values/${configKey}`, body);
       if (!res.ok) {
+        announce(`Not saved: ${res.message}`, 'error');
         setError({ message: res.message, issues: res.issues });
         // A stale copy (409) refreshes the page so the next save uses the current version.
         if (res.status === 409) router.refresh();
         return;
       }
       element.reset();
+      announce('Limit saved');
       router.refresh();
     });
   };
 
-  const label = LIMIT_LABELS[configKey] ?? configKey;
+  const label = limitLabel(configKey);
   const hint = LIMIT_HINTS[configKey];
   return (
     <li className="rounded-lg border border-line bg-panel p-4">
@@ -60,7 +50,7 @@ export function RateLimitEditor({ configKey, version, limit, windowSeconds }: {
         <code className="text-xs text-muted">{configKey} · version {version}</code>
       </div>
       <p className="mt-1 text-sm text-muted">
-        Now: {limit} {limit === 1 ? 'request' : 'requests'} per {windowSeconds} {windowSeconds === 1 ? 'second' : 'seconds'}.
+        Now: {describeLimit(limit, windowSeconds)}.
         {hint ? ` ${hint}` : ''}
       </p>
       <form className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end" onSubmit={submitWith(save)}>

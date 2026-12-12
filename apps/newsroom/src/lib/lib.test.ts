@@ -5,6 +5,7 @@ import { dateFromExpiry, expiryFromDate, formatBytes, mediaFileUrl, rightsStatus
 import { accountIds, formatDateTime, formatLabel, makeNamer, pickTitle, relativeTime, statusTone } from './format';
 import { groupedNav, visibleNav } from './nav';
 import { leavesPage } from './unsaved';
+import { describeLimit, flagTitle, formatWindow, limitLabel } from './config';
 import { describeAccess, describeActivity, deviceLabel, isWarning } from './account';
 import { apiUrl, isAllowedApiRequest } from './proxy-allow';
 import { cookieNames, MAX_COOKIE_VALUE, openSession, openSignInFlow, readSession, safeReturnTo, sealSession, sealSignInFlow, type Session } from './session';
@@ -228,5 +229,32 @@ describe('the account page in plain words', () => {
     expect(describeActivity({ action: 'something.new', bySelf: true, detail: null })).toBe('something.new');
     expect(isWarning('auth.sign_in_failed')).toBe(true);
     expect(isWarning('auth.sign_in')).toBe(false);
+  });
+});
+
+describe('the configuration page in plain words', () => {
+  it('says a window in the unit a person would', () => {
+    expect(formatWindow(1)).toBe('1 second');
+    expect(formatWindow(45)).toBe('45 seconds');
+    expect(formatWindow(60)).toBe('minute');
+    expect(formatWindow(300)).toBe('5 minutes');
+    expect(formatWindow(90)).toBe('90 seconds');
+    expect(formatWindow(3600)).toBe('hour');
+    expect(formatWindow(7200)).toBe('2 hours');
+    expect(formatWindow(86400)).toBe('day');
+  });
+  it('words a limit in one sentence', () => {
+    expect(describeLimit(30, 60)).toBe('30 requests a minute');
+    expect(describeLimit(10, 300)).toBe('10 requests every 5 minutes');
+    expect(describeLimit(1, 3600)).toBe('1 request an hour');
+    expect(describeLimit(5, 86400)).toBe('5 requests a day');
+  });
+  it('names every limit the API lists, and falls back to the key for an unknown one', () => {
+    for (const key of ['login', 'search', 'ingestion', 'upload', 'ad_redirect', 'news_view_beacon', 'newsletter_subscribe', 'card_generation', 'ai']) {
+      expect(limitLabel(`rate_limit.${key}`)).not.toContain('rate_limit.');
+    }
+    expect(limitLabel('rate_limit.future')).toBe('rate_limit.future');
+    expect(flagTitle('ai.assist')).toBe('Writing help (Gemini)');
+    expect(flagTitle('x.y')).toBe('x.y');
   });
 });

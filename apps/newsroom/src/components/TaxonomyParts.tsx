@@ -388,6 +388,7 @@ export function NewsTagPicker({ newsId, tags, locales }: { newsId: string; tags:
 /** Languages the platform publishes in. A new one is usable for names and translations straight away. */
 export function LanguageManager({ locales }: { locales: Locale[] }) {
   const { error, pending, run } = useCommand();
+  const confirm = useConfirm();
   return (
     <div className="space-y-3">
       <ul className="space-y-1 text-sm">
@@ -395,7 +396,10 @@ export function LanguageManager({ locales }: { locales: Locale[] }) {
           <li key={l.code} className="flex flex-wrap items-center gap-2">
             <code>{l.code}</code> <span>{l.displayName}</span> <span className="text-muted">{l.direction.toUpperCase()}</span>
             <Badge tone={l.active ? 'good' : 'neutral'}>{l.active ? 'Active' : 'Off'}</Badge>
-            <button type="button" disabled={pending} onClick={() => run('PUT', `config/locales/${l.code}`, { active: !l.active })} className={`${buttonClass()} ml-auto`}>
+            <button type="button" disabled={pending} onClick={async () => {
+              if (l.active && !(await confirm({ title: `Turn off ${l.displayName}?`, message: 'The newsroom stops offering it for new text, names and trending searches. Text already written in it is kept.', confirmLabel: 'Turn off', danger: true }))) return;
+              run('PUT', `config/locales/${l.code}`, { active: !l.active });
+            }} className={`${buttonClass()} ml-auto`}>
               {l.active ? 'Turn off' : 'Turn on'}
             </button>
           </li>

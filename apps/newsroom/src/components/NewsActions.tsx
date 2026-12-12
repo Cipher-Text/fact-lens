@@ -215,11 +215,15 @@ export function ResolveButton({ commentId, resolved }: { commentId: string; reso
 
 export function FlagToggle({ flagKey, enabled }: { flagKey: string; enabled: boolean }) {
   const { error, pending, run } = useCommand();
+  // The reason is asked only when someone means to change the flag, so a list of flags is not a list of empty forms.
   return (
-    <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={submitWith((form, el) => run('PUT', `config/flags/${flagKey}`, { enabled: !enabled, reason: form.get('reason') }, () => el.reset()))}>
-      <Field label={`Reason to turn ${enabled ? 'off' : 'on'}`}><input name="reason" required minLength={3} maxLength={500} className={inputClass} /></Field>
-      <button type="submit" disabled={pending} className={buttonClass(enabled ? 'danger' : 'primary')}>Turn {enabled ? 'off' : 'on'}</button>
-      {error ? <Notice kind="error" message={error.message} issues={error.issues} /> : null}
-    </form>
+    <details className="mt-2">
+      <summary className={`cursor-pointer text-sm font-medium ${enabled ? 'text-danger' : 'text-accent'}`}>Turn {enabled ? 'off' : 'on'}…</summary>
+      <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={submitWith((form, el) => run('PUT', `config/flags/${flagKey}`, { enabled: !enabled, reason: form.get('reason') }, () => el.reset()))}>
+        <Field label={`Reason to turn ${enabled ? 'off' : 'on'}`}><input name="reason" required minLength={3} maxLength={500} className={inputClass} /></Field>
+        <button type="submit" disabled={pending} className={`${buttonClass(enabled ? 'danger' : 'primary')} mb-5`}>Turn {enabled ? 'off' : 'on'}</button>
+        {error ? <Notice kind="error" message={error.message} issues={error.issues} /> : null}
+      </form>
+    </details>
   );
 }
