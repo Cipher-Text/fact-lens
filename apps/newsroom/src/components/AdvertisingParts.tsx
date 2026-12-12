@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { announce } from '@/lib/announce';
 import { bff } from '@/lib/client';
 import { submitWith } from '@/lib/form';
 import { isoToLocal, localToIso, optionalText, type AdView, type AdvertiserView, type BookableImage, type CampaignView, type PlacementView } from '@/lib/advertising';
@@ -20,11 +21,14 @@ function useWrite() {
     start(async () => {
       const res = await bff(method, path, body);
       if (!res.ok) {
-        setError({ message: res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor.' : res.message, issues: res.issues });
+        const message = res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor.' : res.message;
+        announce(`Not saved: ${message}`, 'error');
+        setError({ message, issues: res.issues });
         if (res.status === 409) router.refresh();
         return;
       }
       after();
+      announce('Saved');
       router.refresh();
     });
   };

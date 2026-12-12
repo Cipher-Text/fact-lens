@@ -12,6 +12,8 @@ export function isAllowedApiRequest(method: string, segments: string[]): boolean
   if (!segments.every((s) => SEGMENT.test(s) && s !== '.' && s !== '..' && !s.includes('..'))) return false;
   const [root, second] = segments;
   if (root === 'config') return (second === 'flags' || second === 'locales') && segments.length <= 3;
+  // The advertising editor's routes only. `ads/go` is the reader's public click link, which the site serves, not the newsroom.
+  if (root === 'ads') return ['advertisers', 'campaigns', 'placements', 'ads'].includes(second ?? '');
   return ROOTS.has(root!);
 }
 

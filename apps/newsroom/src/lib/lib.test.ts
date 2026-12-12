@@ -83,6 +83,16 @@ describe('API proxy allowlist', () => {
     expect(isAllowedApiRequest('GET', ['taxonomy', 'tags'])).toBe(true);
     expect(isAllowedApiRequest('GET', ['public', 'navigation', 'en'])).toBe(false);
   });
+  it('lets the advertising editor through, but not the reader\'s click link', () => {
+    expect(isAllowedApiRequest('GET', ['ads', 'advertisers'])).toBe(true);
+    expect(isAllowedApiRequest('POST', ['ads', 'advertisers'])).toBe(true);
+    expect(isAllowedApiRequest('PUT', ['ads', 'campaigns', 'abc'])).toBe(true);
+    expect(isAllowedApiRequest('PUT', ['ads', 'placements', 'abc'])).toBe(true);
+    expect(isAllowedApiRequest('POST', ['ads', 'ads'])).toBe(true);
+    expect(isAllowedApiRequest('PUT', ['ads', 'ads', 'abc'])).toBe(true);
+    expect(isAllowedApiRequest('GET', ['ads', 'go'])).toBe(false);
+    expect(isAllowedApiRequest('GET', ['ads'])).toBe(false);
+  });
   it('lets the media library through, but not its internals', () => {
     expect(isAllowedApiRequest('POST', ['media'])).toBe(true);
     expect(isAllowedApiRequest('GET', ['media', 'abc', 'file'])).toBe(true);
