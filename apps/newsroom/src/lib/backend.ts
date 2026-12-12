@@ -2,6 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { devAccountSchema, type DevAccount } from '@fact-lens/contracts';
 import { decodeJwt } from 'jose';
+import { headers } from 'next/headers';
 import { getEnv } from './env';
 import { API_REFRESH_COOKIE, refreshTokenFromSetCookie } from './refresh-cookie';
 import type { Session } from './session';
@@ -17,6 +18,16 @@ export class BackendError extends Error {
   }
 }
 
+/** The person's browser, forwarded so the API can show each sign-in by device. Empty outside a request (tests, scripts). */
+async function deviceHeader(): Promise<Record<string, string>> {
+  try {
+    const agent = (await headers()).get('user-agent');
+    return agent ? { 'x-newsroom-user-agent': agent.slice(0, 400) } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function post(path: string, body: unknown, opts: { ip: string | null; cookie?: string }): Promise<{ data: Record<string, unknown>; response: Response }> {
   let response: Response;
   try {
@@ -28,6 +39,7 @@ async function post(path: string, body: unknown, opts: { ip: string | null; cook
         // The API counts attempts per address. Behind the newsroom it sees the newsroom's address, so the editor's is forwarded.
         ...(opts.ip ? { 'x-forwarded-for': opts.ip } : {}),
         ...(opts.cookie ? { cookie: opts.cookie } : {}),
+        ...(await deviceHeader()),
       },
       body: JSON.stringify(body),
       cache: 'no-store',

@@ -209,6 +209,32 @@ describe.skipIf(!adminUrl)('news (database)', () => {
     expect((await call({ method: 'POST', url: '/news', roles: ['reporter'], body: { locale: 'en', title: '  ' } })).status).toBe(400);
   });
 
+  it('filters the desk queue and its stage counts by headline text, section and "mine"', async () => {
+    const make = async (title: string) => (await call({ method: 'POST', url: '/news', roles: ['reporter'], body: { locale: 'en', title } })).body.news.id as string;
+    const mine = await make('Quokka census 100% done');
+    const other = await make('Quokka census elsewhere');
+    await db.pool.query(`UPDATE news_revision SET changed_by = 'someone-else' WHERE news_id = $1`, [other]);
+    const ids = async (query: string) => (await call({ method: 'GET', url: `/news?${query}`, roles: ['reporter'] })).body.items.map((n: any) => n.id);
+
+    expect((await ids('q=quokka')).sort()).toEqual([mine, other].sort());
+    expect(await ids('q=100%25')).toEqual([mine]);          // a typed % matches itself, not "anything"
+    expect(await ids('q=quokka&mine=1')).toEqual([mine]);   // the caller's own, by last change
+    expect(await ids('q=quokka&mine=true&status=DRAFT')).toEqual([mine]);
+    expect(await ids('q=no-such-headline')).toEqual([]);
+
+    await db.pool.query(`INSERT INTO editorial_assignment (news_id, assignee, role, status) VALUES ($1, 'user-1', 'editor', 'open')`, [other]);
+    expect((await ids('q=quokka&mine=1')).sort()).toEqual([mine, other].sort());   // an open assignment counts too
+
+    const category = (await db.pool.query(`SELECT id FROM category LIMIT 1`)).rows[0].id;
+    await db.pool.query(`INSERT INTO news_category (news_id, category_id, is_primary) VALUES ($1, $2, true)`, [mine, category]);
+    expect(await ids(`q=quokka&categoryId=${category}`)).toEqual([mine]);
+
+    const counts = await call({ method: 'GET', url: '/news/counts?q=quokka', roles: ['reporter'] });
+    expect(counts.body.byStatus).toEqual({ DRAFT: 2 });
+    expect((await call({ method: 'GET', url: '/news/counts?q=quokka&mine=0', roles: ['reporter'] })).body.byStatus).toEqual({ DRAFT: 2 });
+    expect((await call({ method: 'GET', url: '/news?mine=maybe', roles: ['reporter'] })).status).toBe(400);
+  });
+
   it('saves translations with optimistic concurrency and validates the body', async () => {
     const created = await call({ method: 'POST', url: '/news', roles: ['reporter'], body: { locale: 'en', title: 'Edit me', slug: 'edit-me' } });
     const id = created.body.news.id;

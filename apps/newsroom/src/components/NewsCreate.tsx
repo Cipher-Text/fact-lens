@@ -15,6 +15,7 @@ import { MediaPicker } from './MediaParts';
 import { RichTextEditor } from './RichTextEditor';
 import { SectionPicker, type Sections } from './SectionPicker';
 import { buttonClass, Field, inputClass, Notice, Panel } from './ui';
+import { useConfirm } from './Confirm';
 
 interface Draft { title: string; dek: string; slug: string; seoTitle: string; seoDescription: string }
 const blank: Draft = { title: '', dek: '', slug: '', seoTitle: '', seoDescription: '' };
@@ -239,13 +240,14 @@ function LanguageBlock({ code, name, draft, onPatch, onEditor, onPickImage, text
   const [working, startWork] = useTransition();
   const seo = useRef<HTMLDetailsElement>(null);
   const onEditorRef = useCallback((e: Editor | null) => { setEditor(e); onEditor(e); }, [onEditor]);
+  const confirm = useConfirm();
   const filled = () => [draft.title, draft.dek, draft.slug, draft.seoTitle, draft.seoDescription].some((v) => v.trim());
 
-  function generate() {
+  async function generate() {
     setNote(null);
     const text = textOf();
     if (text.length < 40) return setNote({ kind: 'error', text: 'Write the text first: at least 40 characters.' });
-    if (filled() && !window.confirm('Replace the headline, standfirst, slug and search text with the suggestions?')) return;
+    if (filled() && !(await confirm({ title: 'Replace the text with suggestions?', message: 'The headline, standfirst, slug and search text are replaced.', confirmLabel: 'Replace' }))) return;
     startWork(async () => {
       const res = await bff<AiSuggestion>('POST', 'ai/news-suggest', { locale: code, text });
       if (!res.ok) return setNote({ kind: 'error', text: res.message });
@@ -257,11 +259,11 @@ function LanguageBlock({ code, name, draft, onPatch, onEditor, onPickImage, text
     });
   }
 
-  function translate() {
+  async function translate() {
     setNote(null);
     const source = sourceFor();
     if (!source) return setNote({ kind: 'error', text: 'Write a headline and text in another language first: there is nothing to translate yet.' });
-    if ((filled() || textOf()) && !window.confirm(`Replace this ${name} text with a translation of the ${source.localeName} text?`)) return;
+    if ((filled() || textOf()) && !(await confirm({ title: `Replace the ${name} text?`, message: `It is replaced with a translation of the ${source.localeName} text.`, confirmLabel: 'Translate' }))) return;
     startWork(async () => {
       const res = await bff<AiTranslation>('POST', 'ai/news-translate', {
         fromLocale: source.locale, toLocale: code, title: source.title, dek: source.dek, seoTitle: source.seoTitle, seoDescription: source.seoDescription,

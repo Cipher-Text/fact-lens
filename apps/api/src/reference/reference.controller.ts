@@ -22,6 +22,19 @@ export class ReferenceController {
     return rows;
   }
 
+  /**
+   * Display names for staff account ids, so the newsroom can show "Rima Akter" instead of a UUID. Only the name is
+   * returned (no email, roles or status). Ids that are not accounts of this backend are simply left out.
+   */
+  @Get('reference/staff-names')
+  @RequireAnyCapability(...editorialCapabilities)
+  async staffNames(@Query('ids') ids?: string): Promise<Record<string, string>> {
+    const list = parse(z.array(z.string().uuid()).max(100), (ids ?? '').split(',').map((x) => x.trim()).filter(Boolean));
+    if (list.length === 0) return {};
+    const { rows } = await this.pool.query<{ id: string; display_name: string }>('SELECT id, display_name FROM app_user WHERE id = ANY($1::uuid[])', [list]);
+    return Object.fromEntries(rows.map((r) => [r.id, r.display_name]));
+  }
+
   @Get('reference/locales')
   @RequireAnyCapability(...editorialCapabilities)
   async locales(): Promise<Locale[]> {

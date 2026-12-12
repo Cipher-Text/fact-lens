@@ -34,3 +34,16 @@ export type Tone = 'neutral' | 'info' | 'warn' | 'good' | 'bad';
 export const statusTone = (s: NewsStatus): Tone =>
   ({ INGESTED: 'neutral', RESEARCHING: 'neutral', DRAFT: 'neutral', EDITOR_REVIEW: 'info', FACT_CHECK: 'info', READY: 'warn',
      SCHEDULED: 'warn', PUBLISHED: 'good', UPDATED: 'warn', CORRECTED: 'warn', ARCHIVED: 'bad' } as const)[s];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isAccountId = (value: string) => UUID.test(value);
+/** The distinct account ids among these values, so one request can resolve them all. */
+export const accountIds = (values: Array<string | null | undefined>) => [...new Set(values.filter((v): v is string => !!v && UUID.test(v)))];
+
+/**
+ * Turns who-did-it values into something a person can read. An account id becomes its display name; one that no longer
+ * resolves (a removed account) reads "Former account" rather than a UUID; anything else (a system name, an outside
+ * identity) is shown as it is.
+ */
+export const makeNamer = (names: Record<string, string>) => (who: string | null | undefined): string =>
+  !who ? 'System' : names[who] ?? (UUID.test(who) ? 'Former account' : who);

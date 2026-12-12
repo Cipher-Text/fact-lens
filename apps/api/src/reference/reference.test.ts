@@ -12,6 +12,18 @@ describe.skipIf(!adminUrl)('reference data (database)', () => {
 
   const get = (url: string, roles = ['reporter']) => t.call({ method: 'GET', url, roles });
 
+  it('returns display names for account ids and nothing else about them', async () => {
+    const { rows } = await t.db.pool.query<{ id: string }>(`INSERT INTO app_user (email, display_name) VALUES ('rima@example.org', 'Rima Akter') RETURNING id`);
+    const id = rows[0]!.id;
+    const none = '00000000-0000-4000-8000-000000000000';
+    const res = await get(`/reference/staff-names?ids=${id},${none}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ [id]: 'Rima Akter' });
+    expect((await get('/reference/staff-names')).body).toEqual({});
+    expect((await get('/reference/staff-names?ids=not-a-uuid')).status).toBe(400);
+    expect((await get('/reference/staff-names', ['analyst'])).status).toBe(403);
+  });
+
   it('lists desks, locales and categories for editorial staff only', async () => {
     const desks = await get('/reference/desks');
     expect(desks.status).toBe(200);

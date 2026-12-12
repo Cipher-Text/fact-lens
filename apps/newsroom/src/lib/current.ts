@@ -4,7 +4,9 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { principalSchema, type Principal } from '@fact-lens/contracts';
 import type { ZodType } from 'zod';
+import { z } from 'zod';
 import { getEnv, isSecure } from './env';
+import { accountIds, makeNamer } from './format';
 import { cookieNames, openSession, type Session } from './session';
 
 export class ApiError extends Error {
@@ -46,3 +48,16 @@ export async function api<T>(path: string, schema: ZodType<T>, opts: { returnTo?
 
 /** Who is signed in and what they may do. One call per request. */
 export const getPrincipal = cache(async (): Promise<Principal> => api('/me', principalSchema));
+
+/**
+ * Resolves staff account ids to display names for one page. A failure here must not break the page: the names then
+ * fall back to "Former account", and a sign-in problem still redirects as it does for every other call.
+ */
+export async function staffNamer(values: Array<string | null | undefined>, returnTo?: string) {
+  const ids = accountIds(values);
+  const names = ids.length === 0 ? {} : await api(`/reference/staff-names?ids=${ids.join(',')}`, z.record(z.string(), z.string()), { returnTo }).catch((err) => {
+    if (err instanceof ApiError) return {};
+    throw err;
+  });
+  return makeNamer(names);
+}

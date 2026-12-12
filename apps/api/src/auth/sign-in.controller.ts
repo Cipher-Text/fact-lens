@@ -32,6 +32,15 @@ export function readCookie(header: string | undefined, name: string): string | n
 }
 
 /**
+ * The browser of the person signing in. The newsroom is in front of this API, so its own User-Agent says nothing;
+ * it forwards the person's in `x-newsroom-user-agent`.
+ */
+const deviceOf = (req: FastifyRequest): string | null => {
+  const forwarded = req.headers['x-newsroom-user-agent'];
+  return typeof forwarded === 'string' ? forwarded : null;
+};
+
+/**
  * Sign-in endpoints (ADR-046, step A4). Each one is public: it is how a person becomes signed in. Responses are never
  * cached, and the refresh token only ever travels in its HTTP-only cookie, never in a body.
  */
@@ -49,7 +58,7 @@ export class SignInController {
   @HttpCode(200)
   async password(@Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<SignInResult> {
     const input = parse(signInSchema, body);
-    return this.finish(await this.signIn.signIn(input.email, input.password, limiterAddress(req, this.trustProxy)), reply);
+    return this.finish(await this.signIn.signIn(input.email, input.password, limiterAddress(req, this.trustProxy), deviceOf(req)), reply);
   }
 
   /** Development only (ADR-064): the dev accounts the newsroom lists on its sign-in page. 404 unless DEV_QUICK_LOGIN is on. */
@@ -63,7 +72,7 @@ export class SignInController {
   @HttpCode(200)
   async devSignInRoute(@Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<SignedIn> {
     const input = parse(devSignInSchema, body);
-    return this.finish(await this.signIn.devSignIn(input.email, limiterAddress(req, this.trustProxy)), reply);
+    return this.finish(await this.signIn.devSignIn(input.email, limiterAddress(req, this.trustProxy), deviceOf(req)), reply);
   }
 
   /** The code step: an authenticator-app code. */
@@ -71,7 +80,7 @@ export class SignInController {
   @HttpCode(200)
   async code(@Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<SignedIn> {
     const input = parse(mfaVerifySchema, body);
-    return this.finish(await this.signIn.verifyAuthenticatorCode(input.challengeToken, input.code, limiterAddress(req, this.trustProxy)), reply);
+    return this.finish(await this.signIn.verifyAuthenticatorCode(input.challengeToken, input.code, limiterAddress(req, this.trustProxy), deviceOf(req)), reply);
   }
 
   /** The code step with a recovery code, which works once. */
@@ -79,7 +88,7 @@ export class SignInController {
   @HttpCode(200)
   async recovery(@Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<SignedIn> {
     const input = parse(recoverySignInSchema, body);
-    return this.finish(await this.signIn.verifyRecoveryCode(input.challengeToken, input.recoveryCode, limiterAddress(req, this.trustProxy)), reply);
+    return this.finish(await this.signIn.verifyRecoveryCode(input.challengeToken, input.recoveryCode, limiterAddress(req, this.trustProxy), deviceOf(req)), reply);
   }
 
   /** A new access token and a new refresh token, from the refresh cookie. */

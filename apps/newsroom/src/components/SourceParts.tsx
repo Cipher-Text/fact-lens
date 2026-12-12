@@ -16,8 +16,11 @@ function useCommand() {
   const router = useRouter();
   const [error, setError] = useState<Failure>(null);
   const [pending, start] = useTransition();
-  const fail = (res: { reason?: string; message: string; issues: string[] }) =>
-    setError({ message: res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor.' : res.message, issues: res.issues });
+  const fail = (res: { reason?: string; message: string; issues: string[] }) => {
+    const message = res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor.' : res.message;
+    announce(`Not saved: ${message}`, 'error');
+    setError({ message, issues: res.issues });
+  };
   const run = (method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, after?: () => void) => {
     setError(null);
     start(async () => {

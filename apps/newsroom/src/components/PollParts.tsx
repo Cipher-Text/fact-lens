@@ -8,6 +8,7 @@ import { announce } from '@/lib/announce';
 import { bff } from '@/lib/client';
 import { fromDhakaInput, percents, toDhakaInput } from '@/lib/polls';
 import { Badge, buttonClass, Field, inputClass, Notice } from './ui';
+import { useConfirm } from './Confirm';
 
 type Failure = { message: string; issues: string[] } | null;
 type Tone = 'neutral' | 'info' | 'warn' | 'good' | 'bad';
@@ -84,6 +85,7 @@ export function PollForm({ locales, poll }: { locales: Locale[]; poll?: Poll }) 
 
 /** Open, close, archive, feature and delete. What shows depends on the poll's state and on what the person may do. */
 export function PollActions({ poll, canEdit, canPublish }: { poll: Poll; canEdit: boolean; canPublish: boolean }) {
+  const confirm = useConfirm();
   const router = useRouter();
   const [error, setError] = useState<Failure>(null);
   const [pending, start] = useTransition();
@@ -104,7 +106,7 @@ export function PollActions({ poll, canEdit, canPublish }: { poll: Poll; canEdit
         {canPublish && s === 'draft' ? <button type="button" disabled={pending} onClick={() => run('POST', `polls/${poll.id}/open`)} className={buttonClass('primary')}>Open for voting</button> : null}
         {canPublish && s === 'open' ? (
           <button type="button" disabled={pending} className={buttonClass()}
-            onClick={() => { if (window.confirm('Close this poll? Voting stops at once. The results stay visible.')) run('POST', `polls/${poll.id}/close`); }}>Close voting</button>
+            onClick={async () => { if (await confirm({ title: 'Close this poll?', message: 'Voting stops at once. The results stay visible.', confirmLabel: 'Close voting' })) run('POST', `polls/${poll.id}/close`); }}>Close voting</button>
         ) : null}
         {canPublish && (s === 'open' || s === 'closed') ? (
           <button type="button" disabled={pending} onClick={() => run('PUT', `polls/${poll.id}/feature`, { featured: !poll.featured })} className={buttonClass()}>
@@ -114,7 +116,7 @@ export function PollActions({ poll, canEdit, canPublish }: { poll: Poll; canEdit
         {canPublish && (s === 'draft' || s === 'closed') ? <button type="button" disabled={pending} onClick={() => run('POST', `polls/${poll.id}/archive`)} className={buttonClass()}>Archive</button> : null}
         {canEdit && s === 'draft' ? (
           <button type="button" disabled={pending} className={buttonClass('danger')}
-            onClick={() => { if (window.confirm('Delete this draft poll?')) run('DELETE', `polls/${poll.id}`, undefined, () => { router.push('/polls'); router.refresh(); }); }}>Delete</button>
+            onClick={async () => { if (await confirm({ title: 'Delete this draft poll?', message: 'The poll and its questions are removed. This cannot be undone.', confirmLabel: 'Delete poll', danger: true })) run('DELETE', `polls/${poll.id}`, undefined, () => { router.push('/polls'); router.refresh(); }); }}>Delete</button>
         ) : null}
         <Link href="/polls" className={buttonClass()}>Back to polls</Link>
       </div>

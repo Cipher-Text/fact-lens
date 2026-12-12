@@ -19,6 +19,12 @@ import { decryptSecret } from './tokens';
 import { hashRefreshToken, issueAccessToken, newRefreshToken } from './tokens';
 import { verifyCode } from './totp';
 
+/** The browser's description of itself, trimmed and cut to what the column holds. Control characters are dropped: it is shown to the person later. */
+export const cleanDevice = (value: string | null | undefined): string | null => {
+  const text = (value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return text === '' ? null : text;
+};
+
 const BAD_SIGN_IN = 'Email or password is incorrect.';
 const BAD_CODE = 'The code is not correct.';
 const SIGN_IN_AGAIN = 'Sign in again.';
@@ -47,7 +53,7 @@ export class SignInService {
   ) {}
 
   /** The password step. Returns a code challenge when the password is right; never says which part was wrong. */
-  async signIn(email: string, password: string, ip: string | null): Promise<Issued<SignInResult>> {
+  async signIn(email: string, password: string, ip: string | null, device: string | null = null): Promise<Issued<SignInResult>> {
     const opts = this.configured();
     await this.limit(ip);
     const { rows } = await this.pool.query<{
@@ -72,7 +78,7 @@ export class SignInService {
     if (!factor.rows[0]?.confirmed_at) {
       // Without an authenticator app a person signs in with the password alone only when the policy lets people choose.
       // The session then says it checked no second factor, so privileged actions stay closed to it.
-      if ((await this.policy.get()) === 'optional') return this.complete(user.id, ip, false, async () => true);
+      if ((await this.policy.get()) === 'optional') return this.complete(user.id, ip, false, async () => true, device);
       await this.audit.record({ actorType: 'system', action: 'auth.sign_in_failed', objectType: 'account', objectId: user.id, metadata: { reason: 'mfa_not_set_up' } });
       throw new UnauthorizedException(BAD_SIGN_IN);
     }
@@ -89,7 +95,7 @@ export class SignInService {
   }
 
   /** The code step: a six-digit authenticator code. The code's time step is recorded, so it works once. */
-  async verifyAuthenticatorCode(challengeToken: string, code: string, ip: string | null): Promise<Issued<SignedIn>> {
+  async verifyAuthenticatorCode(challengeToken: string, code: string, ip: string | null, device: string | null = null): Promise<Issued<SignedIn>> {
     const opts = this.configured();
     await this.limit(ip);
     const userId = await this.challengeSubject(challengeToken);
@@ -113,11 +119,11 @@ export class SignInService {
     return this.complete(userId, ip, true, async (db) => {
       const used = await db.query('UPDATE mfa_factor SET last_used_step = $2 WHERE user_id = $1 AND (last_used_step IS NULL OR last_used_step < $2)', [userId, step]);
       return (used.rowCount ?? 0) === 1;
-    });
+    }, device);
   }
 
   /** A recovery code, used once in place of an authenticator code. */
-  async verifyRecoveryCode(challengeToken: string, recoveryCode: string, ip: string | null): Promise<Issued<SignedIn>> {
+  async verifyRecoveryCode(challengeToken: string, recoveryCode: string, ip: string | null, device: string | null = null): Promise<Issued<SignedIn>> {
     this.configured();
     await this.limit(ip);
     const userId = await this.challengeSubject(challengeToken);
@@ -143,7 +149,7 @@ export class SignInService {
     return this.complete(userId, ip, true, async (db) => {
       const used = await db.query('UPDATE mfa_recovery_code SET used_at = now() WHERE id = $1 AND used_at IS NULL', [matched]);
       return (used.rowCount ?? 0) === 1;
-    });
+    }, device);
   }
 
   /**
@@ -206,15 +212,15 @@ export class SignInService {
 
   /** Starts a sign-in for an account that has passed both steps: a session, a refresh token and an access token. */
   private async complete(
-    userId: string, ip: string | null, secondFactor: boolean, recordSecondFactor: (db: PoolClient | Pool) => Promise<boolean>,
+    userId: string, ip: string | null, secondFactor: boolean, recordSecondFactor: (db: PoolClient | Pool) => Promise<boolean>, device: string | null = null,
   ): Promise<Issued<SignedIn>> {
     const opts = this.configured();
     const outcome = await withTransaction(this.pool, async (db) => {
       if (!(await recordSecondFactor(db))) return null;
       await db.query('UPDATE app_user SET failed_sign_ins = 0, last_sign_in_at = now() WHERE id = $1', [userId]);
       const session = await db.query<{ id: string; expires_at: Date }>(
-        `INSERT INTO auth_session (user_id, expires_at, second_factor) VALUES ($1, now() + make_interval(secs => $2), $3) RETURNING id, expires_at`,
-        [userId, sessionSecondsOf(opts), secondFactor]);
+        `INSERT INTO auth_session (user_id, expires_at, second_factor, device) VALUES ($1, now() + make_interval(secs => $2), $3, $4) RETURNING id, expires_at`,
+        [userId, sessionSecondsOf(opts), secondFactor, cleanDevice(device)]);
       const refresh = newRefreshToken();
       await db.query('INSERT INTO auth_refresh_token (token_hash, session_id) VALUES ($1, $2)', [refresh.hash, session.rows[0]!.id]);
       const issued = await this.access(db, userId, session.rows[0]!.id, session.rows[0]!.expires_at.getTime(), opts, secondFactor);
@@ -276,7 +282,7 @@ export class SignInService {
    * reserved dev address, and it is active. Anything else answers 404, so the endpoint does not confirm which accounts exist.
    * Every use is written to the audit log.
    */
-  async devSignIn(email: string, ip: string | null): Promise<Issued<SignedIn>> {
+  async devSignIn(email: string, ip: string | null, device: string | null = null): Promise<Issued<SignedIn>> {
     this.requireDevQuickLogin();
     const address = email.trim().toLowerCase();
     if (!address.endsWith(`@${DEV_ACCOUNT_DOMAIN}`)) throw new NotFoundException();
@@ -288,7 +294,7 @@ export class SignInService {
       metadata: { ip: this.addressHash(ip) },
     }, this.pool);
     // The dev sign-in counts as a second-factor sign-in, so privileged actions work in development (ADR-064).
-    return this.complete(account.id, ip, true, async () => true);
+    return this.complete(account.id, ip, true, async () => true, device);
   }
 
   private requireDevQuickLogin(): void {

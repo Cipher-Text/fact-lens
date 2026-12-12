@@ -98,3 +98,16 @@ export function WorkflowSteps({ status }: { status: NewsStatus }) {
     </ol>
   );
 }
+
+/** A grey block that stands in for content that is still loading. It stops pulsing for people who ask for less motion. */
+export const Skeleton = ({ className = '' }: { className?: string }) => (
+  <div aria-hidden className={`animate-pulse rounded-lg bg-line/70 motion-reduce:animate-none ${className}`} />
+);
+
+/** The wrapper every loading screen uses: one polite announcement, and the blocks hidden from screen readers. */
+export const LoadingFrame = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div role="status" aria-busy="true" className="space-y-6">
+    <span className="sr-only">{label}</span>
+    {children}
+  </div>
+);

@@ -1,23 +1,49 @@
 'use client';
 
-const ID = 'save-announcer';
+export type ToastKind = 'ok' | 'error';
 
-/**
- * A short "Saved" message in a polite live region, so a change that only refreshes the page still
- * tells the person it worked (and screen readers hear it). Not state: it removes itself.
- */
-export function announce(message: string): void {
-  if (typeof document === 'undefined') return;
-  let el = document.getElementById(ID);
+const ROOT = 'toasts';
+const SHOW_MS = { ok: 3000, error: 8000 } as const;
+
+/** The stack and its two live regions, made once. Successes are polite; errors are an alert, so they interrupt. */
+function region(kind: ToastKind): HTMLElement {
+  let root = document.getElementById(ROOT);
+  if (!root) {
+    root = document.createElement('div');
+    root.id = ROOT;
+    root.className = 'pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4';
+    document.body.appendChild(root);
+  }
+  const id = `${ROOT}-${kind}`;
+  let el = document.getElementById(id);
   if (!el) {
     el = document.createElement('div');
-    el.id = ID;
-    el.setAttribute('role', 'status');
-    el.className = 'pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded border border-line bg-panel px-3 py-2 text-sm shadow-lg transition-opacity';
-    document.body.appendChild(el);
+    el.id = id;
+    el.className = 'flex flex-col items-center gap-2';
+    el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    el.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
+    root.appendChild(el);
   }
-  el.textContent = message;
-  el.style.opacity = '1';
-  window.clearTimeout(Number(el.dataset.timer));
-  el.dataset.timer = String(window.setTimeout(() => { if (el) el.style.opacity = '0'; }, 2500));
+  return el;
+}
+
+/**
+ * Tells the person what just happened, in a message that stays a few seconds (longer for a failure) and can be
+ * dismissed by clicking it. A change that only refreshes the page still says it worked, screen readers hear it, and
+ * a failure is not lost below the fold of a long page. At most three are kept; the oldest goes first. Not React
+ * state, so any handler can call it.
+ */
+export function announce(message: string, kind: ToastKind = 'ok'): void {
+  if (typeof document === 'undefined') return;
+  const list = region(kind);
+  while (list.children.length >= 3) list.firstElementChild?.remove();
+  const toast = document.createElement('button');
+  toast.type = 'button';
+  toast.title = 'Dismiss';
+  toast.textContent = message;
+  toast.className = `pointer-events-auto max-w-md rounded-lg border px-3 py-2 text-left text-sm shadow-lg ${kind === 'error' ? 'border-danger bg-panel text-danger' : 'border-line bg-panel text-fg'}`;
+  const remove = () => toast.remove();
+  toast.addEventListener('click', remove);
+  list.appendChild(toast);
+  window.setTimeout(remove, SHOW_MS[kind]);
 }

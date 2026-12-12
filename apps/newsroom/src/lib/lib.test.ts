@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { principalSchema } from '@fact-lens/contracts';
 import { isTrustedRequest } from './csrf';
 import { dateFromExpiry, expiryFromDate, formatBytes, mediaFileUrl, rightsStatus } from './media';
-import { formatDateTime, formatLabel, pickTitle, relativeTime, statusTone } from './format';
-import { visibleNav } from './nav';
+import { accountIds, formatDateTime, formatLabel, makeNamer, pickTitle, relativeTime, statusTone } from './format';
+import { groupedNav, visibleNav } from './nav';
+import { leavesPage } from './unsaved';
+import { describeAccess, describeActivity, deviceLabel, isWarning } from './account';
 import { apiUrl, isAllowedApiRequest } from './proxy-allow';
 import { cookieNames, MAX_COOKIE_VALUE, openSession, openSignInFlow, readSession, safeReturnTo, sealSession, sealSignInFlow, type Session } from './session';
 
@@ -110,6 +112,13 @@ describe('capability-aware navigation', () => {
     expect(labels(['news.publish'])).toEqual(['Desk queue', 'Polls', 'Publishing calendar']);
     expect(labels(['analytics.read'])).toEqual(['Analytics']);
   });
+  it('groups the menu under headings and leaves out empty ones', () => {
+    const grouped = groupedNav(visibleNav(principal(['news.edit', 'analytics.read', 'user.manage'])));
+    expect(grouped.map((g) => g.group)).toEqual(['Newsroom', 'Library', 'Insights', 'Admin']);
+    expect(grouped[0]!.items.map((i) => i.label)).toEqual(['Desk queue', 'New news item', 'Source inbox', 'Polls']);
+    expect(groupedNav(visibleNav(principal(['media.manage']))).map((g) => g.group)).toEqual(['Library']);
+    expect(groupedNav([])).toEqual([]);
+  });
 });
 
 describe('formatting', () => {
@@ -157,5 +166,67 @@ describe('media helpers', () => {
     expect(expiryFromDate('')).toBeNull();
     expect(dateFromExpiry('2027-01-31T17:59:59.000Z')).toBe('2027-01-31');
     expect(dateFromExpiry(null)).toBe('');
+  });
+});
+
+describe('who did it', () => {
+  const id = 'ccc4af8b-79d6-4f53-87ec-9202ff7aa948';
+  const gone = '11111111-1111-4111-8111-111111111111';
+  it('shows names for accounts, never raw ids', () => {
+    const nameOf = makeNamer({ [id]: 'Rima Akter' });
+    expect(nameOf(id)).toBe('Rima Akter');
+    expect(nameOf(gone)).toBe('Former account');
+    expect(nameOf('dev-idp|admin')).toBe('dev-idp|admin');
+    expect(nameOf(null)).toBe('System');
+  });
+  it('collects each account id once', () => {
+    expect(accountIds([id, id, null, 'system', gone])).toEqual([id, gone]);
+  });
+});
+
+describe('leaving a page with unsaved text', () => {
+  const here = { origin: 'http://localhost:3100', pathname: '/news/1', search: '' };
+  const click = (over: Partial<Parameters<typeof leavesPage>[0]> = {}) =>
+    leavesPage({ href: '/', target: null, download: false, button: 0, ctrl: false, meta: false, shift: false, alt: false, defaultPrevented: false, ...over }, here);
+  it('asks when a link goes to another page of the app', () => {
+    expect(click()).toBe(true);
+    expect(click({ href: 'http://localhost:3100/media?x=1' })).toBe(true);
+    expect(click({ href: '/news/1?tab=comments' })).toBe(true);
+  });
+  it('does not ask when the page stays or opens elsewhere', () => {
+    expect(click({ href: '/news/1' })).toBe(false);
+    expect(click({ href: '#timeline-h' })).toBe(false);
+    expect(click({ href: 'https://example.org/x' })).toBe(false);
+    expect(click({ target: '_blank' })).toBe(false);
+    expect(click({ download: true })).toBe(false);
+    expect(click({ meta: true })).toBe(false);
+    expect(click({ ctrl: true })).toBe(false);
+    expect(click({ button: 1 })).toBe(false);
+    expect(click({ href: null })).toBe(false);
+    expect(click({ defaultPrevented: true })).toBe(false);
+  });
+});
+
+describe('the account page in plain words', () => {
+  it('names a device from its browser description', () => {
+    expect(deviceLabel('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36')).toBe('Chrome on macOS');
+    expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0')).toBe('Edge on Windows');
+    expect(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1')).toBe('Safari on iOS');
+    expect(deviceLabel('Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0')).toBe('Firefox on Linux');
+    expect(deviceLabel('curl/8.0')).toBe('Unknown device');
+    expect(deviceLabel(null)).toBe('Unknown device');
+  });
+  it('lists what a person can do, in a fixed order, and shows an unknown permission as it is', () => {
+    expect(describeAccess(['news.publish', 'news.edit', 'future.thing'])).toEqual(['Write and edit news', 'Publish and schedule news', 'future.thing']);
+    expect(describeAccess([])).toEqual([]);
+  });
+  it('words activity so a stranger\'s attempt reads as one, and flags what needs a look', () => {
+    expect(describeActivity({ action: 'auth.sign_in', bySelf: true, detail: null })).toBe('Signed in');
+    expect(describeActivity({ action: 'auth.sign_in', bySelf: true, detail: 'password only' })).toBe('Signed in with a password only');
+    expect(describeActivity({ action: 'auth.sign_in_failed', bySelf: false, detail: 'locked' })).toBe('A sign-in attempt failed: the account was locked');
+    expect(describeActivity({ action: 'auth.session_revoked', bySelf: true, detail: '2 other sign-ins' })).toBe('Signed out 2 other sign-ins');
+    expect(describeActivity({ action: 'something.new', bySelf: true, detail: null })).toBe('something.new');
+    expect(isWarning('auth.sign_in_failed')).toBe(true);
+    expect(isWarning('auth.sign_in')).toBe(false);
   });
 });

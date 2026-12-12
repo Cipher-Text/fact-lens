@@ -9,6 +9,7 @@ import { bff } from '@/lib/client';
 import { formatDateTime, relativeTime } from '@/lib/format';
 import { submitWith } from '@/lib/form';
 import { Badge, buttonClass, Field, inputClass, Notice } from './ui';
+import { useConfirm } from './Confirm';
 
 type Failure = { message: string; issues: string[] } | null;
 
@@ -20,7 +21,11 @@ function useCommand() {
     setError(null);
     start(async () => {
       const res = await bff(method, path, body);
-      if (!res.ok) return setError({ message: res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor.' : res.message, issues: res.issues });
+      if (!res.ok) {
+        const message = res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor.' : res.message;
+        announce(`Not saved: ${message}`, 'error');
+        return setError({ message, issues: res.issues });
+      }
       after?.();
       announce('Saved');
       router.refresh();
@@ -85,6 +90,7 @@ const statusBadge = (f: Feed) =>
 
 /** The approved feeds and how they are doing. Administrators add, pause and remove them. */
 export function FeedManager({ feeds, canManage }: { feeds: Feed[]; canManage: boolean }) {
+  const confirm = useConfirm();
   const { error, pending, run } = useCommand();
   return (
     <div className="space-y-3">
@@ -107,7 +113,7 @@ export function FeedManager({ feeds, canManage }: { feeds: Feed[]; canManage: bo
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button type="button" disabled={pending} onClick={() => run('PUT', `feeds/${f.id}`, { active: !f.active })} className={buttonClass()}>{f.active ? 'Pause' : 'Resume'}</button>
                   <button type="button" disabled={pending} className={buttonClass('danger')}
-                    onClick={() => { if (window.confirm(`Remove ${f.name} and everything it brought in?`)) run('DELETE', `feeds/${f.id}`); }}>Remove</button>
+                    onClick={async () => { if (await confirm({ title: `Remove ${f.name}?`, message: 'The feed and everything it brought into the inbox are removed.', confirmLabel: 'Remove feed', danger: true })) run('DELETE', `feeds/${f.id}`); }}>Remove</button>
                 </div>
               ) : null}
             </li>

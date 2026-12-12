@@ -20,7 +20,11 @@ function useCommand() {
     setError(null);
     start(async () => {
       const res = await bff(method, path, body);
-      if (!res.ok) return setError({ message: res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor. Sign out and sign in again with MFA.' : res.message, issues: res.issues });
+      if (!res.ok) {
+        const message = res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor. Sign out and sign in again with MFA.' : res.message;
+        announce(`Not saved: ${message}`, 'error');
+        return setError({ message, issues: res.issues });
+      }
       after?.();
       announce('Saved');
       router.refresh();

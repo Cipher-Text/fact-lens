@@ -156,3 +156,40 @@ export type DevSignIn = z.infer<typeof devSignInSchema>;
 
 export const devAccountSchema = z.object({ email: z.string(), displayName: z.string(), roles: z.array(z.string()) });
 export type DevAccount = z.infer<typeof devAccountSchema>;
+
+/** The signed-in person's own record: who they are and what they may do. */
+export const profileSchema = z.object({
+  displayName: z.string(),
+  email: z.string(),
+  roles: z.array(z.string()),
+  capabilities: z.array(z.string()),
+  createdAt: z.string(),
+  lastSignInAt: z.string().nullable(),
+});
+export type Profile = z.infer<typeof profileSchema>;
+
+/** The display name appears on news items, revisions and comments. */
+export const profileUpdateSchema = z.object({ displayName: z.string().trim().min(1).max(200) }).strict();
+export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
+
+/** One of the person's own sign-ins. `device` is the browser's own description, shortened; no address is kept. */
+export const ownSessionSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  lastUsedAt: z.string(),
+  expiresAt: z.string(),
+  device: z.string().nullable(),
+  secondFactor: z.boolean(),
+  current: z.boolean(),
+});
+export type OwnSession = z.infer<typeof ownSessionSchema>;
+
+/** One thing that happened on the person's account, from the audit log. Never carries addresses. */
+export const accountActivitySchema = z.object({
+  at: z.string(),
+  action: z.string(),
+  /** True when the person did it themselves (sign in, change a password); false for a lock, a failed attempt or an administrator's action. */
+  bySelf: z.boolean(),
+  detail: z.string().nullable(),
+});
+export type AccountActivity = z.infer<typeof accountActivitySchema>;

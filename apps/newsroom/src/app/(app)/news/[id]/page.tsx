@@ -11,9 +11,10 @@ import { LeadImagePicker } from '@/components/LeadImagePicker';
 import { AssignmentParts } from '@/components/AssignmentParts';
 import { RelatedPicker } from '@/components/RelatedParts';
 import { CardParts } from '@/components/CardParts';
+import { Tabs } from '@/components/Tabs';
 import { Badge, Empty, Panel, StatusBadge, WorkflowSteps } from '@/components/ui';
 import { SourceBars, ViewsChart } from '@/components/PerformanceParts';
-import { ApiError, api, getPrincipal } from '@/lib/current';
+import { ApiError, api, getPrincipal, staffNamer } from '@/lib/current';
 import { formatDateTime, pickTitle } from '@/lib/format';
 import { can } from '@/lib/nav';
 import type { RelatedPick } from '@/lib/related';
@@ -66,6 +67,7 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
   const candidates = [...candidateMap.values()];
   const relatedPicks = related as RelatedPick[];
 
+  const nameOf = await staffNamer([detail.revision.changedBy, ...timeline.map((e) => e.actor), ...comments.map((c) => c.author)], here);
   const { news, revision, translations, editable } = detail;
   // The performance of a news item that has been live. A failure here must not break the page.
   const performance = can(principal, 'analytics.read') && news.publishedAt
@@ -86,15 +88,20 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div>
-      <header className="mb-5">
+      {/* On wide screens the header stays in view, so the state of the item and its title are never scrolled away while editing. */}
+      <header className="-mx-4 mb-5 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur lg:sticky lg:top-0 lg:z-10 lg:-mx-8 lg:px-8">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={news.status} />
           <Badge>{`Revision ${revision.revisionNo}`}</Badge>
           <Badge tone={editable ? 'info' : 'neutral'}>{editable ? 'Open for editing' : 'Locked'}</Badge>
           {detail.openCommentCount > 0 ? <Badge tone="warn">{`${detail.openCommentCount} open comment${detail.openCommentCount === 1 ? '' : 's'}`}</Badge> : null}
+          <span className="ml-auto hidden gap-3 text-sm lg:flex">
+            <a href="#next-h" className="underline">Workflow</a>
+            <a href="#timeline-h" className="underline">Timeline</a>
+          </span>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold" lang={heading?.locale}>{heading?.text ?? 'Untitled'}</h1>
-        <p className="text-sm text-muted">Revision opened {formatDateTime(revision.createdAt)} · last changed by {revision.changedBy}</p>
+        <h1 className="mt-1.5 text-xl font-semibold leading-snug lg:line-clamp-2" lang={heading?.locale}>{heading?.text ?? 'Untitled'}</h1>
+        <p className="text-sm text-muted">Revision opened {formatDateTime(revision.createdAt)} · last changed by {nameOf(revision.changedBy)}</p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -139,7 +146,7 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
                 {timeline.map((e, i) => (
                   <li key={`${e.at}-${i}`}>
                     <span className="font-medium">{describe(e)}</span>
-                    <span className="text-muted"> · {e.actor ?? 'system'} · {formatDateTime(e.at)}{e.revisionNo ? ` · revision ${e.revisionNo}` : ''}</span>
+                    <span className="text-muted"> · {nameOf(e.actor)} · {formatDateTime(e.at)}{e.revisionNo ? ` · revision ${e.revisionNo}` : ''}</span>
                     {e.reason ? <div className="text-muted">“{e.reason}”</div> : null}
                   </li>
                 ))}
@@ -157,29 +164,10 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
           {news.status === 'PUBLISHED' && can(principal, 'news.edit') ? <Panel title="Change a published news item" id="revise-h"><ReviseForm newsId={id} /></Panel> : null}
           {news.status === 'PUBLISHED' && can(principal, 'news.correct') ? <Panel title="Record a correction" id="correct-h"><CorrectionForm newsId={id} locales={translations.map((t) => t.locale)} /></Panel> : null}
 
-          {performance ? (
-            <Panel title="Performance" id="performance-h">
-              <p className="mb-3 text-xs text-muted">Views are first views by a session in 24 hours, for {performance.from} to {performance.to} (Dhaka days). Updated hourly.</p>
-              <div className="space-y-5">
-                {performance.locales.map((l) => (
-                  <section key={l.locale} aria-label={`Performance in ${l.locale}`}>
-                    <h3 className="mb-1 text-sm font-semibold" lang={l.locale}>{l.locale}</h3>
-                    <dl className="mb-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-                      <div><dt className="text-xs text-muted">In period</dt><dd className="font-semibold tabular-nums">{l.total}</dd></div>
-                      <div><dt className="text-xs text-muted">Last 7 days</dt><dd className="tabular-nums">{l.last7}</dd></div>
-                      <div><dt className="text-xs text-muted">All time</dt><dd className="tabular-nums">{l.allTime}</dd></div>
-                      <div><dt className="text-xs text-muted">A day</dt><dd className="tabular-nums">{l.viewsPerDay}</dd></div>
-                    </dl>
-                    <ViewsChart series={l.perDay} label={`Views a day in ${l.locale}`} />
-                    <div className="mt-3"><SourceBars sources={l.sources} /></div>
-                    {l.rankInSection ? <p className="mt-2 text-xs text-muted">Place {l.rankInSection.rank} of {l.rankInSection.of} in {l.rankInSection.section} in this period.{l.peakDay ? ` Peak day ${l.peakDay}.` : ''}</p> : null}
-                  </section>
-                ))}
-              </div>
-            </Panel>
-          ) : null}
-
-          <Panel title="Details" id="meta-h">
+          <Tabs label="News item details" tabs={[
+            { id: 'details', label: 'Details', content: (
+              <>
+                <h2 id="meta-h" className="sr-only">Details</h2>
             <p className="mb-3 text-sm text-muted">
               Public address: <code>/story/&lt;slug&gt;-{news.shortId}</code>. The id stays the same in every language and when the slug changes.
             </p>
@@ -203,16 +191,18 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
                 <div><dt className="inline text-muted">Credits: </dt><dd className="inline">{detail.contributors.map((c) => `${c.contributor.displayName} (${c.role})`).join(', ') || '—'}</dd></div>
               </dl>
             )}
-          </Panel>
-
-          <Panel title="Comments" id="comments-h">
+              </>
+            ) },
+            { id: 'comments', label: 'Comments', badge: detail.openCommentCount > 0 ? detail.openCommentCount : comments.filter((c) => !c.parentId).length, attention: detail.openCommentCount > 0, content: (
+              <>
+                <h2 id="comments-h" className="sr-only">Comments</h2>
             <ul className="mb-3 space-y-3 text-sm">
               {comments.filter((c) => !c.parentId).map((c) => (
                 <li key={c.id} className={c.status === 'resolved' ? 'opacity-60' : undefined}>
-                  <div><span className="font-medium">{c.author}</span> <span className="text-muted">{formatDateTime(c.createdAt)}</span> {c.status === 'resolved' ? <Badge tone="good">Resolved</Badge> : null}</div>
+                  <div><span className="font-medium">{nameOf(c.author)}</span> <span className="text-muted">{formatDateTime(c.createdAt)}</span> {c.status === 'resolved' ? <Badge tone="good">Resolved</Badge> : null}</div>
                   <p className="whitespace-pre-line">{c.body}</p>
                   <ul className="mt-1 space-y-1 border-l border-line pl-3">
-                    {comments.filter((r) => r.parentId === c.id).map((r) => <li key={r.id}><span className="font-medium">{r.author}</span>: {r.body}</li>)}
+                    {comments.filter((r) => r.parentId === c.id).map((r) => <li key={r.id}><span className="font-medium">{nameOf(r.author)}</span>: {r.body}</li>)}
                   </ul>
                   <ResolveButton commentId={c.id} resolved={c.status === 'resolved'} />
                 </li>
@@ -220,19 +210,49 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
               {comments.length === 0 ? <li><Empty>No comments.</Empty></li> : null}
             </ul>
             <CommentBox newsId={id} />
-          </Panel>
-
-          <Panel title="Sources" id="sources-h">
+              </>
+            ) },
+            { id: 'sources', label: 'Sources', badge: sources.length, content: (
+              <>
+                <h2 id="sources-h" className="sr-only">Sources</h2>
             <SourceParts newsId={id} sources={sources} canEdit={can(principal, 'news.edit')} canReview={can(principal, 'news.review')} />
-          </Panel>
-
-          <Panel title="Assignments" id="assign-h">
+              </>
+            ) },
+            { id: 'assignments', label: 'Assignments', badge: assignments.length, content: (
+              <>
+                <h2 id="assign-h" className="sr-only">Assignments</h2>
             <AssignmentParts newsId={id} assignments={assignments} canCreate={can(principal, 'news.edit')} />
-          </Panel>
-
-          <Panel title="Cards" id="cards-h">
+              </>
+            ) },
+            { id: 'cards', label: 'Cards', badge: cards.length, content: (
+              <>
+                <h2 id="cards-h" className="sr-only">Cards</h2>
             <CardParts newsId={id} cards={cards} templates={templates} translations={translations.map((t) => ({ locale: t.locale, title: t.title }))} canCreate={can(principal, 'news.edit')} />
-          </Panel>
+              </>
+            ) },
+            ...(performance ? [{ id: 'performance', label: 'Performance', content: (
+              <>
+                <h2 id="performance-h" className="sr-only">Performance</h2>
+              <p className="mb-3 text-xs text-muted">Views are first views by a session in 24 hours, for {performance.from} to {performance.to} (Dhaka days). Updated hourly.</p>
+              <div className="space-y-5">
+                {performance.locales.map((l) => (
+                  <section key={l.locale} aria-label={`Performance in ${l.locale}`}>
+                    <h3 className="mb-1 text-sm font-semibold" lang={l.locale}>{l.locale}</h3>
+                    <dl className="mb-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+                      <div><dt className="text-xs text-muted">In period</dt><dd className="font-semibold tabular-nums">{l.total}</dd></div>
+                      <div><dt className="text-xs text-muted">Last 7 days</dt><dd className="tabular-nums">{l.last7}</dd></div>
+                      <div><dt className="text-xs text-muted">All time</dt><dd className="tabular-nums">{l.allTime}</dd></div>
+                      <div><dt className="text-xs text-muted">A day</dt><dd className="tabular-nums">{l.viewsPerDay}</dd></div>
+                    </dl>
+                    <ViewsChart series={l.perDay} label={`Views a day in ${l.locale}`} />
+                    <div className="mt-3"><SourceBars sources={l.sources} /></div>
+                    {l.rankInSection ? <p className="mt-2 text-xs text-muted">Place {l.rankInSection.rank} of {l.rankInSection.of} in {l.rankInSection.section} in this period.{l.peakDay ? ` Peak day ${l.peakDay}.` : ''}</p> : null}
+                  </section>
+                ))}
+              </div>
+              </>
+            ) }] : []),
+          ]} />
         </div>
       </div>
     </div>

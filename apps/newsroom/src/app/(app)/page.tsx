@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   assignmentWithNewsSchema, categorySchema, newsCountsSchema, newsListSchema, newsStatuses, type NewsStatus,
 } from '@fact-lens/contracts';
+import { DeskFilters } from '@/components/DeskFilters';
 import { Empty, Panel, StatusBadge } from '@/components/ui';
 import { api, getPrincipal } from '@/lib/current';
 import { formatDateTime, formatLabel, pickTitle, relativeTime, statusLabel } from '@/lib/format';
@@ -10,7 +11,8 @@ import { can } from '@/lib/nav';
 
 export const metadata = { title: 'Desk queue' };
 
-const tabStatuses = newsStatuses.filter((s) => s !== 'INGESTED' && s !== 'RESEARCHING');
+/** Every stage has a tab when it holds anything, so the numbers on the tabs add up to the number on All. Imports show only when there are some. */
+const alwaysShown: readonly NewsStatus[] = newsStatuses.filter((s) => s !== 'INGESTED' && s !== 'RESEARCHING');
 const dueFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
 
 function Kpi({ label, value, note, alert = false }: { label: string; value: number; note: string; alert?: boolean }) {
@@ -23,26 +25,31 @@ function Kpi({ label, value, note, alert = false }: { label: string; value: numb
   );
 }
 
-export default async function DeskQueue({ searchParams }: { searchParams: Promise<{ status?: string; cursor?: string }> }) {
-  const { status, cursor } = await searchParams;
+export default async function DeskQueue({ searchParams }: { searchParams: Promise<{ status?: string; cursor?: string; q?: string; categoryId?: string; mine?: string }> }) {
+  const { status, cursor, q = '', categoryId = '', mine: mineParam } = await searchParams;
+  const onlyMine = mineParam === '1';
   const filter = (newsStatuses as readonly string[]).includes(status ?? '') ? (status as NewsStatus) : undefined;
-  const query = new URLSearchParams({ limit: '25', ...(filter ? { status: filter } : {}), ...(cursor ? { cursor } : {}) });
+  const filters = { ...(q.trim() ? { q: q.trim() } : {}), ...(categoryId ? { categoryId } : {}), ...(onlyMine ? { mine: '1' } : {}) };
+  const query = new URLSearchParams({ limit: '25', ...(filter ? { status: filter } : {}), ...(cursor ? { cursor } : {}), ...filters });
   const principal = await getPrincipal();
 
   const [list, mine, counts, categories] = await Promise.all([
     api(`/news?${query}`, newsListSchema, { returnTo: '/' }),
     api('/assignments/mine?status=open', z.array(assignmentWithNewsSchema), { returnTo: '/' }),
-    api('/news/counts', newsCountsSchema, { returnTo: '/' }),
+    api(`/news/counts?${new URLSearchParams(filters)}`, newsCountsSchema, { returnTo: '/' }),
     api('/reference/categories', z.array(categorySchema), { returnTo: '/' }),
   ]);
   const section = new Map(categories.map((c) => [c.id, c.labels.find((l) => l.locale === 'en')?.name ?? c.key]));
   const total = Object.values(counts.byStatus).reduce((t, n) => t + n, 0);
+  const tabStatuses = newsStatuses.filter((s) => alwaysShown.includes(s) || (counts.byStatus[s] ?? 0) > 0);
+  const filtering = Object.keys(filters).length > 0;
+  const sections = categories.map((c) => ({ id: c.id, name: section.get(c.id) ?? c.key }));
   const stages = tabStatuses.filter((s) => ['DRAFT', 'EDITOR_REVIEW', 'FACT_CHECK', 'READY', 'SCHEDULED'].includes(s) && (counts.byStatus[s] ?? 0) > 0).length;
 
   const tab = (value: NewsStatus | undefined, label: string, n: number) => {
     const active = value === filter;
     return (
-      <Link key={label} href={value ? `/?status=${value}` : '/'} aria-current={active ? 'true' : undefined}
+      <Link key={label} href={`/?${new URLSearchParams({ ...(value ? { status: value } : {}), ...filters })}`} aria-current={active ? 'true' : undefined}
         className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium ${active ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-fg'}`}>
         {label}
         <span className={`rounded-full px-1.5 text-xs tabular-nums ${active ? 'bg-accent/10' : 'bg-line/70'}`}>{n}</span>
@@ -61,7 +68,7 @@ export default async function DeskQueue({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="In progress" value={counts.inProgress} note={`across ${stages} ${stages === 1 ? 'stage' : 'stages'}`} />
+        <Kpi label="In progress" value={counts.inProgress} note={filtering ? 'all stages, not filtered' : `across ${stages} ${stages === 1 ? 'stage' : 'stages'}`} />
         <Kpi label="Due today" value={counts.dueToday} note="scheduled to publish, Dhaka time" />
         <Kpi label="Stuck over 24h" value={counts.stuck} note="in review or ready, unchanged" alert />
         <Kpi label="Published this week" value={counts.publishedThisWeek} note="in the last 7 days" />
@@ -70,12 +77,13 @@ export default async function DeskQueue({ searchParams }: { searchParams: Promis
       <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
         <section aria-labelledby="news-h" className="min-w-0 rounded-xl border border-line bg-panel shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <h2 id="news-h" className="sr-only">News items</h2>
+          <DeskFilters q={q} categoryId={categoryId} mine={onlyMine} status={filter ?? ''} sections={sections} />
           <div role="group" aria-label="Filter by stage" className="flex overflow-x-auto border-b border-line px-2">
             {tab(undefined, 'All', total)}
             {tabStatuses.map((s) => tab(s, statusLabel(s), counts.byStatus[s] ?? 0))}
           </div>
           {list.items.length === 0 ? (
-            <div className="p-6"><Empty>No news {filter ? `in ${statusLabel(filter).toLowerCase()}` : 'yet'}.</Empty></div>
+            <div className="p-6"><Empty>{filtering ? 'No news item matches these filters. Try fewer words, or clear the filters.' : `No news ${filter ? `in ${statusLabel(filter).toLowerCase()}` : 'yet'}.`}</Empty></div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] text-left">
@@ -107,10 +115,13 @@ export default async function DeskQueue({ searchParams }: { searchParams: Promis
             </div>
           )}
           <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-muted">
-            <span>Showing {list.items.length} {list.items.length === 1 ? 'news item' : 'news items'}</span>
-            {list.nextCursor ? (
-              <Link className="rounded-lg border border-line bg-panel px-3 py-1.5 font-medium text-fg" href={`/?${new URLSearchParams({ ...(filter ? { status: filter } : {}), cursor: list.nextCursor })}`}>Older</Link>
-            ) : null}
+            <span>Showing {list.items.length} {list.items.length === 1 ? 'news item' : 'news items'}{cursor ? ' (older page)' : ''}</span>
+            <span className="flex gap-2">
+              {cursor ? <Link className="rounded-lg border border-line bg-panel px-3 py-1.5 font-medium text-fg" href={`/?${new URLSearchParams({ ...(filter ? { status: filter } : {}), ...filters })}`}>Newest</Link> : null}
+              {list.nextCursor ? (
+                <Link className="rounded-lg border border-line bg-panel px-3 py-1.5 font-medium text-fg" href={`/?${new URLSearchParams({ ...(filter ? { status: filter } : {}), ...filters, cursor: list.nextCursor })}`}>Older</Link>
+              ) : null}
+            </span>
           </div>
         </section>
 

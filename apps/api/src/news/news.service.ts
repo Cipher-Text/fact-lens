@@ -5,7 +5,7 @@ import {
 import {
   bodyMediaAssetIds, defaultWorkflowPolicy, parseConfigValue, socialNetworks,
   type AvailableTransition, type Capability, type NewsFormat, type CorrectionCreate, type Principal, type PublicNews, type RevisionCreate, type NewsCreate, type NewsDetail,
-  type NewsCounts, type NewsList, type NewsListQuery, type NewsMeta, type NewsStatus, type TransitionRequest,
+  type NewsCounts, type NewsFilter, type NewsList, type NewsListQuery, type NewsMeta, type NewsStatus, type TransitionRequest,
   type ScheduledPublishResult, type TimelineEntry, type TranslationSave, type WorkflowPolicy,
 } from '@fact-lens/contracts';
 import type { Pool, PoolClient } from 'pg';
@@ -95,18 +95,46 @@ export class NewsService {
   // ---------------------------------------------------------------- queries
 
   /** What the desk queue shows above the list. One query, no per-row work. */
-  async counts(): Promise<NewsCounts> {
+  /**
+   * The WHERE conditions for the desk queue's text, section and "mine" filters, with their parameters numbered from
+   * `first`. The text is escaped, so a `%` or `_` typed by a person matches itself.
+   */
+  private filterSql(f: NewsFilter, subject: string, first: number): { sql: string; params: unknown[] } {
+    const params: unknown[] = [];
+    const parts: string[] = [];
+    const add = (value: unknown) => { params.push(value); return `$${first + params.length - 1}`; };
+    if (f.q) {
+      const like = `%${f.q.replace(/[\\%_]/g, '\\$&')}%`;
+      parts.push(`EXISTS (SELECT 1 FROM news_translation ft
+                          WHERE ft.revision_id = (SELECT id FROM news_revision WHERE news_id = s.id ORDER BY revision_no DESC LIMIT 1)
+                            AND ft.title ILIKE ${add(like)})`);
+    }
+    if (f.categoryId) parts.push(`EXISTS (SELECT 1 FROM news_category fc WHERE fc.news_id = s.id AND fc.category_id = ${add(f.categoryId)}::uuid)`);
+    if (f.mine) {
+      const me = add(subject);
+      parts.push(`(EXISTS (SELECT 1 FROM news_revision fr WHERE fr.news_id = s.id AND fr.changed_by = ${me} AND fr.revision_no = (SELECT max(revision_no) FROM news_revision WHERE news_id = s.id))
+                  OR EXISTS (SELECT 1 FROM editorial_assignment fa WHERE fa.news_id = s.id AND fa.assignee = ${me} AND fa.status = 'open'))`);
+    }
+    return { sql: parts.map((p) => `AND ${p}`).join(' '), params };
+  }
+
+  /** Numbers for the desk queue. The per-stage counts follow the filters; the four figures above them never do. */
+  async counts(filter: NewsFilter = {}, subject = ''): Promise<NewsCounts> {
     const { rows } = await this.pool.query<{ status: string; n: number; stuck: number; week: number }>(
       `SELECT status, count(*)::int AS n,
               count(*) FILTER (WHERE status IN ('EDITOR_REVIEW', 'FACT_CHECK', 'READY') AND updated_at < now() - interval '24 hours')::int AS stuck,
               count(*) FILTER (WHERE published_at >= now() - interval '7 days')::int AS week
          FROM news GROUP BY status`,
     );
+    const filtered = this.filterSql(filter, subject, 1);
+    const stageRows = filtered.params.length === 0 ? rows : (await this.pool.query<{ status: string; n: number }>(
+      `SELECT s.status, count(*)::int AS n FROM news s WHERE true ${filtered.sql} GROUP BY s.status`, filtered.params,
+    )).rows;
     const due = await this.pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM publishing_schedule
         WHERE status = 'pending' AND (scheduled_for AT TIME ZONE 'Asia/Dhaka')::date = (now() AT TIME ZONE 'Asia/Dhaka')::date`,
     );
-    const byStatus = Object.fromEntries(rows.map((r) => [r.status, r.n]));
+    const byStatus = Object.fromEntries(stageRows.map((r) => [r.status, r.n]));
     const inProgress = rows.filter((r) => ['DRAFT', 'EDITOR_REVIEW', 'FACT_CHECK', 'READY', 'SCHEDULED'].includes(r.status)).reduce((t, r) => t + r.n, 0);
     return {
       byStatus, inProgress, dueToday: due.rows[0]!.n,
@@ -114,7 +142,7 @@ export class NewsService {
     };
   }
 
-  async list(q: NewsListQuery): Promise<NewsList> {
+  async list(q: NewsListQuery, subject = ''): Promise<NewsList> {
     let cursorAt: string | null = null;
     let cursorId: string | null = null;
     if (q.cursor) {
@@ -125,6 +153,7 @@ export class NewsService {
         throw new BadRequestException('Invalid cursor');
       }
     }
+    const filtered = this.filterSql(q, subject, 6);
     const { rows } = await this.pool
       .query<NewsRow & { titles: Record<string, string>; cursor_at: string; scheduled_for: Date | null }>(
         `SELECT s.*, ${categoryIdsOf('s')}, to_char(s.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,
@@ -139,9 +168,10 @@ export class NewsService {
           WHERE ($1::text IS NULL OR s.status = $1)
             AND ($2::uuid IS NULL OR s.desk_id = $2)
             AND ($3::timestamptz IS NULL OR (s.updated_at, s.id) < ($3::timestamptz, $4::uuid))
+            ${filtered.sql}
           ORDER BY s.updated_at DESC, s.id DESC
           LIMIT $5`,
-        [q.status ?? null, q.deskId ?? null, cursorAt, cursorId, q.limit + 1],
+        [q.status ?? null, q.deskId ?? null, cursorAt, cursorId, q.limit + 1, ...filtered.params],
       )
       .catch((e) => {
         if (isPgError(e) && e.code === '22007') throw new BadRequestException('Invalid cursor');

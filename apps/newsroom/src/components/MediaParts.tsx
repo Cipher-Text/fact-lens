@@ -7,6 +7,7 @@ import { bff, bffUpload } from '@/lib/client';
 import { submitWith } from '@/lib/form';
 import { dateFromExpiry, expiryFromDate, formatBytes, licenseSuggestions, mediaFileUrl, rightsStatus } from '@/lib/media';
 import { Badge, buttonClass, Field, inputClass, Notice } from './ui';
+import { useConfirm } from './Confirm';
 
 type Failure = { message: string; issues: string[] } | null;
 
@@ -114,14 +115,15 @@ export function RightsForm({ asset }: { asset: MediaDetail }) {
 }
 
 export function DeleteMedia({ id, usageCount }: { id: string; usageCount: number }) {
+  const confirm = useConfirm();
   const router = useRouter();
   const [error, setError] = useState<Failure>(null);
   const [pending, start] = useTransition();
   if (usageCount > 0) return <p className="text-sm text-muted">Used in {usageCount} {usageCount === 1 ? 'news item' : 'news items'}, so it cannot be deleted.</p>;
   return (
     <div>
-      <button type="button" disabled={pending} className={buttonClass('danger')} onClick={() => {
-        if (!window.confirm('Delete this image and all its copies? This cannot be undone.')) return;
+      <button type="button" disabled={pending} className={buttonClass('danger')} onClick={async () => {
+        if (!(await confirm({ title: 'Delete this image?', message: 'The original and all its copies are removed. This cannot be undone.', confirmLabel: 'Delete image', danger: true }))) return;
         setError(null);
         start(async () => {
           const res = await bff('DELETE', `media/${id}`);

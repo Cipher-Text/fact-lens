@@ -81,7 +81,18 @@ export const correctionCreateSchema = z.object({
 });
 export type CorrectionCreate = z.infer<typeof correctionCreateSchema>;
 
-export const newsListQuerySchema = z.object({
+/** The filters the desk queue shares between its list and its stage counts. */
+export const newsFilterSchema = z.object({
+  /** Part of a headline, in any language. */
+  q: z.string().trim().min(1).max(100).optional(),
+  /** A section, matched against every section of the item, not only the primary one. */
+  categoryId: idSchema.optional(),
+  /** Only items the caller last changed or has an open assignment on. */
+  mine: z.enum(['0', '1', 'true', 'false']).transform((v) => v === '1' || v === 'true').optional(),
+});
+export type NewsFilter = z.infer<typeof newsFilterSchema>;
+
+export const newsListQuerySchema = newsFilterSchema.extend({
   status: z.enum(newsStatuses).optional(),
   deskId: idSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),

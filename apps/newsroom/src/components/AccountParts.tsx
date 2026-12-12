@@ -8,6 +8,7 @@ import { bff } from '@/lib/client';
 import { formatDateTime } from '@/lib/format';
 import { submitWith } from '@/lib/form';
 import { Badge, buttonClass, Field, inputClass, Notice } from './ui';
+import { useConfirm } from './Confirm';
 
 type Failure = { message: string; issues: string[] } | null;
 
@@ -40,7 +41,10 @@ function useCall() {
     setError(null);
     start(async () => {
       const res = await bff<T>(method, path, body);
-      if (!res.ok) return setError({ message: res.message, issues: res.issues });
+      if (!res.ok) {
+        announce(`Not saved: ${res.message}`, 'error');
+        return setError({ message: res.message, issues: res.issues });
+      }
       done(res.data);
       announce(saved);
       router.refresh();
@@ -86,6 +90,7 @@ const statusTone = { active: 'good', invited: 'info', disabled: 'neutral' } as c
 
 export function AccountRow({ account, self, roles, policy }: { account: Account; self: boolean; roles: RoleOption[]; policy: MfaPolicy }) {
   const { error, pending, run } = useCall();
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [showRoles, setShowRoles] = useState(false);
@@ -114,7 +119,7 @@ export function AccountRow({ account, self, roles, policy }: { account: Account;
           <div className="flex flex-wrap gap-2">
             {account.status !== 'disabled' ? (
               <button type="button" disabled={pending} className={buttonClass('danger')}
-                onClick={() => { if (window.confirm(`Turn off ${account.displayName}? Their sign-ins end now.`)) run('PUT', `${path}/status`, { status: 'disabled' }, () => undefined); }}>Turn off</button>
+                onClick={async () => { if (await confirm({ title: `Turn off ${account.displayName}?`, message: 'Their sign-ins end now. You can turn the account on again later.', confirmLabel: 'Turn off', danger: true })) run('PUT', `${path}/status`, { status: 'disabled' }, () => undefined); }}>Turn off</button>
             ) : (
               <button type="button" disabled={pending} className={buttonClass()} onClick={() => run('PUT', `${path}/status`, { status: 'active' }, () => undefined)}>Turn on</button>
             )}
@@ -124,7 +129,7 @@ export function AccountRow({ account, self, roles, policy }: { account: Account;
             <button type="button" className={buttonClass()} onClick={() => setShowRoles(!showRoles)} aria-expanded={showRoles}>Change roles</button>
             {policy === 'optional' && account.mfaConfirmed ? (
               <button type="button" disabled={pending} className={buttonClass('danger')}
-                onClick={() => { if (window.confirm(`Remove the authenticator app of ${account.displayName}? Their sign-ins end now, and they can set a new one up after signing in.`)) run('POST', `${path}/mfa/reset`, undefined, () => undefined, 'Authenticator removed'); }}>Reset authenticator</button>
+                onClick={async () => { if (await confirm({ title: `Remove the authenticator app of ${account.displayName}?`, message: 'Their sign-ins end now, and they can set a new one up after signing in.', confirmLabel: 'Remove authenticator', danger: true })) run('POST', `${path}/mfa/reset`, undefined, () => undefined, 'Authenticator removed'); }}>Reset authenticator</button>
             ) : null}
           </div>
           {showRoles ? (
@@ -144,6 +149,7 @@ export function AccountRow({ account, self, roles, policy }: { account: Account;
 /** Whether the authenticator app is required for everyone or each person chooses. Changing it is audited. */
 export function PolicyPanel({ policy }: { policy: MfaPolicy }) {
   const { error, pending, run } = useCall();
+  const confirm = useConfirm();
   const next: MfaPolicy = policy === 'required' ? 'optional' : 'required';
   return (
     <div className="max-w-xl space-y-3">
@@ -156,9 +162,11 @@ export function PolicyPanel({ policy }: { policy: MfaPolicy }) {
           ? 'Everyone signs in with a password and a code. Switching to "each person chooses" lets people sign in with a password alone and turn the app on or off themselves.'
           : 'People without the app sign in with a password alone and cannot publish, change configuration or manage accounts until they turn it on. Switching to "required" is refused while any active account has no app yet.'}
       </p>
-      <button type="button" disabled={pending} className={buttonClass(next === 'optional' ? 'danger' : 'primary')} onClick={() => {
-        const ask = next === 'optional' ? 'Let each person choose? People will be able to sign in with a password alone.' : 'Require the authenticator app for everyone?';
-        if (window.confirm(ask)) run('PUT', 'accounts/policy', { policy: next }, () => undefined, 'Policy changed');
+      <button type="button" disabled={pending} className={buttonClass(next === 'optional' ? 'danger' : 'primary')} onClick={async () => {
+        const ask = next === 'optional'
+          ? { title: 'Let each person choose?', message: 'People will be able to sign in with a password alone.', confirmLabel: 'Let each person choose', danger: true }
+          : { title: 'Require the authenticator app for everyone?', message: 'Everyone must sign in with a code from their authenticator app.', confirmLabel: 'Require for everyone' };
+        if (await confirm(ask)) run('PUT', 'accounts/policy', { policy: next }, () => undefined, 'Policy changed');
       }}>{next === 'optional' ? 'Let each person choose' : 'Require for everyone'}</button>
       {error ? <Notice kind="error" message={error.message} issues={error.issues} /> : null}
     </div>

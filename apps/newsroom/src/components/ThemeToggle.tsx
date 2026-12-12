@@ -1,39 +1,35 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
-import {
-  applyTheme, parseChoice, readChoice, setChoice, systemPrefersDark, THEME_CHANGE_EVENT, themeChoices, type ThemeChoice,
-} from '@/lib/theme';
+import { useSyncExternalStore } from 'react';
+import { setChoice } from '@/lib/theme';
 
-const labels: Record<ThemeChoice, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+/** What is on screen now: the page script (and `setChoice`) keep the `dark` class on <html> in step with the choice and the system. */
+const isDark = () => document.documentElement.classList.contains('dark');
 
 function subscribe(onChange: () => void) {
-  window.addEventListener('storage', onChange);
-  window.addEventListener(THEME_CHANGE_EVENT, onChange);
-  return () => {
-    window.removeEventListener('storage', onChange);
-    window.removeEventListener(THEME_CHANGE_EVENT, onChange);
-  };
+  const watch = new MutationObserver(onChange);
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  return () => watch.disconnect();
 }
 
-/** Choose System, Light or Dark. The choice is remembered in this browser. */
+/**
+ * A moon or sun button: light and dark only. It shows the theme you would switch to (a moon in the light theme, a
+ * sun in the dark one) and remembers the choice in this browser. The icons swap with CSS on the `dark` class, so
+ * the first paint is right before any script runs.
+ */
 export function ThemeToggle() {
-  // The server cannot know the choice; "system" renders first and the real value follows at once.
-  const choice = useSyncExternalStore(subscribe, readChoice, () => 'system' as ThemeChoice);
-
-  // While following the system, follow it live when it changes (for example at sunset).
-  useEffect(() => {
-    if (choice !== 'system' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => applyTheme('system', systemPrefersDark());
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, [choice]);
-
+  const dark = useSyncExternalStore(subscribe, isDark, () => false);
   return (
-    <select aria-label="Theme" value={choice} onChange={(e) => setChoice(parseChoice(e.target.value))}
-      className="rounded-lg border border-line bg-panel px-2 py-1.5 text-sm">
-      {themeChoices.map((c) => <option key={c} value={c}>{labels[c]}</option>)}
-    </select>
+    <button type="button" aria-pressed={dark} aria-label="Dark theme" title={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
+      onClick={() => setChoice(dark ? 'light' : 'dark')}
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-panel text-muted hover:text-fg">
+      <svg aria-hidden viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="dark:hidden">
+        <path d="M16 11.5A6.5 6.5 0 018.5 4 6.5 6.5 0 1016 11.5z" />
+      </svg>
+      <svg aria-hidden viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="hidden dark:block">
+        <circle cx="10" cy="10" r="3.5" />
+        <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" />
+      </svg>
+    </button>
   );
 }

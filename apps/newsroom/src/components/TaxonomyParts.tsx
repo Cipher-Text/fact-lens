@@ -9,6 +9,7 @@ import { submitWith } from '@/lib/form';
 import { mediaFileUrl } from '@/lib/media';
 import { MediaPicker } from './MediaParts';
 import { Badge, buttonClass, Field, inputClass, Notice } from './ui';
+import { useConfirm } from './Confirm';
 
 type Failure = { message: string; issues: string[] } | null;
 type Item = TaxonomyCategory | TaxonomyRegion | TaxonomyTag;
@@ -23,6 +24,7 @@ function useCommand() {
       const res = await bff(method, path, body);
       if (!res.ok) {
         const message = res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor. Sign out and sign in again with MFA.' : res.message;
+        announce(`Not saved: ${message}`, 'error');
         return setError({ message, issues: res.issues });
       }
       after?.();
@@ -134,6 +136,7 @@ export function NewRegionForm({ locales }: { locales: Locale[] }) {
 /** One region. `order` is every region in list order, so the arrows swap a region with its neighbour. */
 export function RegionRow({ region, order, locales }: { region: TaxonomyRegion; order: string[]; locales: Locale[] }) {
   const { error, pending, run } = useCommand();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const at = order.indexOf(region.id);
   const move = (by: -1 | 1) => {
@@ -168,7 +171,7 @@ export function RegionRow({ region, order, locales }: { region: TaxonomyRegion; 
             <button type="submit" disabled={pending} className={buttonClass('primary')}>Save</button>
             <button type="button" disabled={pending} onClick={() => run('PUT', `taxonomy/regions/${region.id}`, { status: archived ? 'active' : 'archived' })} className={buttonClass()}>{archived ? 'Restore' : 'Archive'}</button>
             <button type="button" disabled={pending || region.usageCount > 0} title={region.usageCount > 0 ? 'Used by news items: archive it instead' : undefined}
-              onClick={() => { if (window.confirm(`Delete ${displayName(region)}?`)) run('DELETE', `taxonomy/regions/${region.id}`); }} className={buttonClass('danger')}>Delete</button>
+              onClick={async () => { if (await confirm({ title: `Delete ${displayName(region)}?`, message: 'The region is removed. This cannot be undone.', confirmLabel: 'Delete region', danger: true })) run('DELETE', `taxonomy/regions/${region.id}`); }} className={buttonClass('danger')}>Delete</button>
           </div>
         </form>
       ) : null}
@@ -203,6 +206,7 @@ export function CategoryRow({ category, order, siblings, parents, hasChildren, l
   category: TaxonomyCategory; order: string[]; siblings: string[]; parents: TaxonomyCategory[]; hasChildren: boolean; locales: Locale[];
 }) {
   const { error, pending, run } = useCommand();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const at = siblings.indexOf(category.id);
   const move = (by: -1 | 1) => {
@@ -250,7 +254,7 @@ export function CategoryRow({ category, order, siblings, parents, hasChildren, l
               {archived ? 'Restore' : 'Archive'}
             </button>
             <button type="button" disabled={pending || category.usageCount > 0 || hasChildren} title={hasChildren ? 'Has child menus: move or delete them first' : category.usageCount > 0 ? 'Used by news items: archive it instead' : undefined}
-              onClick={() => { if (window.confirm(`Delete ${displayName(category)}?`)) run('DELETE', `taxonomy/categories/${category.id}`); }} className={buttonClass('danger')}>Delete</button>
+              onClick={async () => { if (await confirm({ title: `Delete ${displayName(category)}?`, message: 'The section is removed from the menu. This cannot be undone.', confirmLabel: 'Delete section', danger: true })) run('DELETE', `taxonomy/categories/${category.id}`); }} className={buttonClass('danger')}>Delete</button>
           </div>
         </form>
       ) : null}
@@ -300,6 +304,7 @@ export function NewTagForm({ locales }: { locales: Locale[] }) {
 
 export function TagRow({ tag, locales }: { tag: TaxonomyTag; locales: Locale[] }) {
   const { error, pending, run } = useCommand();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [imageId, setImageId] = useState<string | null>(tag.imageId);
   const [picking, setPicking] = useState(false);
@@ -322,7 +327,7 @@ export function TagRow({ tag, locales }: { tag: TaxonomyTag; locales: Locale[] }
             <button type="submit" disabled={pending} className={buttonClass('primary')}>Save names</button>
             <button type="button" disabled={pending} onClick={() => run('PUT', `taxonomy/tags/${tag.id}`, { status: archived ? 'active' : 'archived' })} className={buttonClass()}>{archived ? 'Restore' : 'Archive'}</button>
             <button type="button" disabled={pending || tag.usageCount > 0} title={tag.usageCount > 0 ? 'Used by news items: archive it instead' : undefined}
-              onClick={() => { if (window.confirm(`Delete ${displayName(tag)}?`)) run('DELETE', `taxonomy/tags/${tag.id}`); }} className={buttonClass('danger')}>Delete</button>
+              onClick={async () => { if (await confirm({ title: `Delete ${displayName(tag)}?`, message: 'The tag is removed. This cannot be undone.', confirmLabel: 'Delete tag', danger: true })) run('DELETE', `taxonomy/tags/${tag.id}`); }} className={buttonClass('danger')}>Delete</button>
           </div>
         </form>
       ) : null}

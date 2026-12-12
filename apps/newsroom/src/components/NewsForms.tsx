@@ -11,6 +11,9 @@ import { autoHint, overrideWarning, parseOverride } from '@/lib/reading-time';
 import { MediaPicker } from './MediaParts';
 import { RichTextEditor } from './RichTextEditor';
 import { buttonClass, Field, inputClass, Notice } from './ui';
+import { useConfirm } from './Confirm';
+import { useUnsaved } from './UnsavedGuard';
+import { announce } from '@/lib/announce';
 
 export interface EditableTranslation {
   locale: string;
@@ -47,6 +50,7 @@ export function TranslationEditor({ newsId, translation, siblingSlug, tagIds = [
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const confirm = useConfirm();
   const seoRef = useRef<HTMLDetailsElement>(null);
   const [suggesting, startSuggest] = useTransition();
   const [suggestFailed, setSuggestFailed] = useState(false);
@@ -71,6 +75,7 @@ export function TranslationEditor({ newsId, translation, siblingSlug, tagIds = [
   const [readingOverrideRaw, setReadingOverrideRaw] = useState(translation.readingMinutesOverride?.toString() ?? '');
   const onEditor = useCallback((e: Editor | null) => setEditor(e), []);
   const markDirty = useCallback(() => setDirty(true), []);
+  useUnsaved(dirty);
 
   // Closing the tab with unsaved changes would lose them; ask first.
   useEffect(() => {
@@ -83,7 +88,7 @@ export function TranslationEditor({ newsId, translation, siblingSlug, tagIds = [
   const [translating, startTranslating] = useTransition();
 
   /** Translates the first language's headline, standfirst, search text and body into this one. Nothing is saved until the editor saves. */
-  function translate() {
+  async function translate() {
     setMessage(null);
     setSuggestFailed(true);
     const form = formRef.current;
@@ -94,7 +99,7 @@ export function TranslationEditor({ newsId, translation, siblingSlug, tagIds = [
       return setMessage({ kind: 'error', text: `Write the ${source.localeName} text first: there is nothing to translate yet.`, issues: [] });
     }
     const filled = ['title', 'dek', 'seoTitle', 'seoDescription'].some((f) => el(f).value.trim()) || editor.getText().trim();
-    if (filled && !window.confirm(`Replace this ${translation.localeName} text with a translation of the ${source.localeName} text?`)) return;
+    if (filled && !(await confirm({ title: `Replace the ${translation.localeName} text?`, message: `It is replaced with a translation of the ${source.localeName} text.`, confirmLabel: 'Translate' }))) return;
     startTranslating(async () => {
       const res = await bff<AiTranslation>('POST', 'ai/news-translate', {
         fromLocale: source.locale, toLocale: translation.locale, title: source.title, dek: source.dek ?? '',
@@ -121,7 +126,7 @@ export function TranslationEditor({ newsId, translation, siblingSlug, tagIds = [
   }
 
   /** Fills the headline, standfirst, slug and search text from the text. Nothing is saved until the editor saves. */
-  function suggest() {
+  async function suggest() {
     setMessage(null);
     setSuggestFailed(true);
     const form = formRef.current;
@@ -130,7 +135,7 @@ export function TranslationEditor({ newsId, translation, siblingSlug, tagIds = [
     if (text.length < 40) return setMessage({ kind: 'error', text: 'Write the text first: suggestions need at least 40 characters.', issues: [] });
     const fields = ['title', 'dek', 'slug', 'seoTitle', 'seoDescription'] as const;
     const el = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLTextAreaElement;
-    if (fields.some((f) => el(f).value.trim()) && !window.confirm('Replace the headline, standfirst, slug and search text with the suggestions?')) return;
+    if (fields.some((f) => el(f).value.trim()) && !(await confirm({ title: 'Replace the text with suggestions?', message: 'The headline, standfirst, slug and search text are replaced.', confirmLabel: 'Replace' }))) return;
     startSuggest(async () => {
       const res = await bff<AiSuggestion>('POST', 'ai/news-suggest', { locale: translation.locale, text });
       if (!res.ok) return setMessage({ kind: 'error', text: res.message, issues: res.issues });
@@ -166,9 +171,12 @@ export function TranslationEditor({ newsId, translation, siblingSlug, tagIds = [
       });
       if (!res.ok) {
         const conflict = res.reason === 'version_conflict';
-        return setMessage({ kind: 'error', text: conflict ? 'Someone else changed this translation. Reload to see their version before saving.' : res.message, issues: res.issues });
+        const text = conflict ? 'Someone else changed this translation. Reload to see their version before saving.' : res.message;
+        announce(`Not saved: ${text}`, 'error');
+        return setMessage({ kind: 'error', text, issues: res.issues });
       }
       setDirty(false);
+      announce('Saved');
       setMessage({ kind: 'ok', text: 'Saved', issues: [] });
       router.refresh();
     });
