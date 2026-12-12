@@ -28,6 +28,8 @@ export interface SignInFlow {
   enrolmentToken?: string;
   secret?: string;
   otpauthUrl?: string;
+  /** The setup may be skipped: the authenticator app is optional here. */
+  mfaOptional?: boolean;
   /** Recovery codes shown once, after the authenticator app is confirmed. */
   recoveryCodes?: string[];
 }

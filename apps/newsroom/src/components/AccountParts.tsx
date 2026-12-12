@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import type { Account, Invitation, RoleOption } from '@fact-lens/contracts';
+import type { Account, Invitation, MfaPolicy, RoleOption } from '@fact-lens/contracts';
 import { announce } from '@/lib/announce';
 import { bff } from '@/lib/client';
 import { formatDateTime } from '@/lib/format';
@@ -84,7 +84,7 @@ export function InviteForm({ roles }: { roles: RoleOption[] }) {
 
 const statusTone = { active: 'good', invited: 'info', disabled: 'neutral' } as const;
 
-export function AccountRow({ account, self, roles }: { account: Account; self: boolean; roles: RoleOption[] }) {
+export function AccountRow({ account, self, roles, policy }: { account: Account; self: boolean; roles: RoleOption[]; policy: MfaPolicy }) {
   const { error, pending, run } = useCall();
   const [open, setOpen] = useState(false);
   const [invitation, setInvitation] = useState<Invitation | null>(null);
@@ -122,6 +122,10 @@ export function AccountRow({ account, self, roles }: { account: Account; self: b
               <button type="button" disabled={pending} className={buttonClass()} onClick={() => run<Invitation>('POST', `${path}/invitation`, undefined, setInvitation, 'New link created')}>New setup link</button>
             ) : null}
             <button type="button" className={buttonClass()} onClick={() => setShowRoles(!showRoles)} aria-expanded={showRoles}>Change roles</button>
+            {policy === 'optional' && account.mfaConfirmed ? (
+              <button type="button" disabled={pending} className={buttonClass('danger')}
+                onClick={() => { if (window.confirm(`Remove the authenticator app of ${account.displayName}? Their sign-ins end now, and they can set a new one up after signing in.`)) run('POST', `${path}/mfa/reset`, undefined, () => undefined, 'Authenticator removed'); }}>Reset authenticator</button>
+            ) : null}
           </div>
           {showRoles ? (
             <form className="space-y-2" onSubmit={submitWith((form) => run('PUT', `${path}/roles`, { roleKeys: chosenRoles(form) }, () => setShowRoles(false), 'Roles saved'))}>
@@ -134,5 +138,29 @@ export function AccountRow({ account, self, roles }: { account: Account; self: b
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** Whether the authenticator app is required for everyone or each person chooses. Changing it is audited. */
+export function PolicyPanel({ policy }: { policy: MfaPolicy }) {
+  const { error, pending, run } = useCall();
+  const next: MfaPolicy = policy === 'required' ? 'optional' : 'required';
+  return (
+    <div className="max-w-xl space-y-3">
+      <p className="flex items-center gap-2 text-sm">
+        <span>Authenticator app</span>
+        <Badge tone={policy === 'required' ? 'good' : 'warn'}>{policy === 'required' ? 'Required for everyone' : 'Each person chooses'}</Badge>
+      </p>
+      <p className="text-sm text-muted">
+        {policy === 'required'
+          ? 'Everyone signs in with a password and a code. Switching to "each person chooses" lets people sign in with a password alone and turn the app on or off themselves.'
+          : 'People without the app sign in with a password alone and cannot publish, change configuration or manage accounts until they turn it on. Switching to "required" is refused while any active account has no app yet.'}
+      </p>
+      <button type="button" disabled={pending} className={buttonClass(next === 'optional' ? 'danger' : 'primary')} onClick={() => {
+        const ask = next === 'optional' ? 'Let each person choose? People will be able to sign in with a password alone.' : 'Require the authenticator app for everyone?';
+        if (window.confirm(ask)) run('PUT', 'accounts/policy', { policy: next }, () => undefined, 'Policy changed');
+      }}>{next === 'optional' ? 'Let each person choose' : 'Require for everyone'}</button>
+      {error ? <Notice kind="error" message={error.message} issues={error.issues} /> : null}
+    </div>
   );
 }

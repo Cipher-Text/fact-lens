@@ -60,13 +60,17 @@ export async function signIn(_previous: FormState, formData: FormData): Promise<
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
   const returnTo = safeReturnTo(String(formData.get('returnTo') ?? '/'));
-  let challengeToken: string;
+  let result;
   try {
-    ({ challengeToken } = await passwordStep(email, password, await editorAddress()));
+    result = await passwordStep(email, password, await editorAddress());
   } catch (err) {
     return { error: messageOf(err) };
   }
-  await setFlow({ returnTo, challengeToken });
+  if ('session' in result) {
+    await startSession(result.session);
+    redirect(returnTo);
+  }
+  await setFlow({ returnTo, challengeToken: result.challengeToken });
   redirect('/sign-in/code');
 }
 
@@ -115,7 +119,7 @@ export async function acceptSetup(_previous: FormState, formData: FormData): Pro
   } catch (err) {
     return { error: messageOf(err) };
   }
-  await setFlow({ returnTo: '/', enrolmentToken: setup.enrolmentToken, secret: setup.secret, otpauthUrl: setup.otpauthUrl });
+  await setFlow({ returnTo: '/', enrolmentToken: setup.enrolmentToken, secret: setup.secret, otpauthUrl: setup.otpauthUrl, mfaOptional: setup.mfaOptional });
   redirect('/sign-in/invitation/setup');
 }
 

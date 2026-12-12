@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { bff } from '@/lib/client';
 import { submitWith } from '@/lib/form';
+import { endSessionAndLeave } from '@/lib/sign-out';
 import { buttonClass, Field, inputClass, Notice } from './ui';
 
 type Failure = { message: string; issues: string[] } | null;
@@ -20,11 +21,7 @@ export function OwnPasswordForm() {
       start(async () => {
         const res = await bff('PUT', 'me/password', { currentPassword, newPassword });
         if (!res.ok) return setError({ message: res.message, issues: res.issues });
-        // The sign-in is over on the server; sign out here too so the cookie goes, then show the signed-out page.
-        await fetch('/auth/logout', { method: 'POST', redirect: 'manual' }).catch(() => undefined);
-        // A full page load on purpose: the signed-out page is outside the app's own navigation.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign('/signed-out');
+        await endSessionAndLeave();
       });
     })}>
       <Field label="Current password"><input name="currentPassword" type="password" required maxLength={256} autoComplete="current-password" className={inputClass} /></Field>

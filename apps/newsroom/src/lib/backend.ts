@@ -65,8 +65,10 @@ function tokensFrom(accessToken: string, data: Record<string, unknown>, refreshT
 }
 
 /** The password step. Returns the challenge for the code step; a password alone never signs anyone in. */
-export async function passwordStep(email: string, password: string, ip: string | null): Promise<{ challengeToken: string }> {
-  const { data } = await post('/auth/sign-in', { email, password }, { ip });
+export async function passwordStep(email: string, password: string, ip: string | null): Promise<{ challengeToken: string } | { session: Session }> {
+  const { data, response } = await post('/auth/sign-in', { email, password }, { ip });
+  // Where the authenticator app is optional, an account without one is signed in by the password alone.
+  if (data.status === 'signed_in') return { session: sessionFrom(data, response) };
   if (data.status !== 'mfa_required' || typeof data.challengeToken !== 'string') {
     throw new BackendError(502, 'The sign-in service sent an unexpected answer.');
   }
@@ -143,6 +145,8 @@ export interface AccountSetup {
   secret: string;
   otpauthUrl: string;
   enrolmentToken: string;
+  /** True where the authenticator app is optional: the account is active and the setup can be skipped. */
+  mfaOptional: boolean;
 }
 
 /** Accepts an invitation: sets the password and returns what the authenticator app needs. */
@@ -151,7 +155,7 @@ export async function acceptInvitation(token: string, password: string, ip: stri
   if (typeof data.secret !== 'string' || typeof data.otpauthUrl !== 'string' || typeof data.enrolmentToken !== 'string') {
     throw new BackendError(502, 'The sign-in service sent an incomplete answer.');
   }
-  return { secret: data.secret, otpauthUrl: data.otpauthUrl, enrolmentToken: data.enrolmentToken };
+  return { secret: data.secret, otpauthUrl: data.otpauthUrl, enrolmentToken: data.enrolmentToken, mfaOptional: data.mfaOptional === true };
 }
 
 /** Confirms the authenticator app. Returns the recovery codes, which are shown once. */

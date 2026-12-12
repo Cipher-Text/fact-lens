@@ -66,9 +66,10 @@ export function AccessProblem({ mfaRequired }: { mfaRequired: boolean }) {
       <h1 className="font-semibold">{mfaRequired ? 'A second factor is needed' : 'You do not have access to this page'}</h1>
       <p className="mt-1 text-sm text-muted">
         {mfaRequired
-          ? 'This page changes settings that affect the whole newsroom. Sign out, then sign in again using your second factor.'
+          ? 'This page changes settings that affect the whole newsroom, so it needs a sign-in that used your authenticator app. If you signed in with a code, sign out and sign in again. If you have not turned the app on yet, do that from Your account first.'
           : 'Ask an administrator if you think you should be able to open it.'}
       </p>
+      {mfaRequired ? <p className="mt-2 text-sm"><a href="/account" className="underline">Open Your account</a></p> : null}
     </div>
   );
 }

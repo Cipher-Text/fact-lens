@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { accountSchema, roleOptionSchema } from '@fact-lens/contracts';
-import { AccountRow, InviteForm } from '@/components/AccountParts';
+import { accountSchema, mfaPolicyBodySchema, roleOptionSchema } from '@fact-lens/contracts';
+import { AccountRow, InviteForm, PolicyPanel } from '@/components/AccountParts';
 import { AccessProblem, Empty, Panel } from '@/components/ui';
 import { ApiError, api, getPrincipal, isMfaRequired } from '@/lib/current';
 import { can } from '@/lib/nav';
@@ -12,10 +12,12 @@ export default async function AccountsPage() {
   if (!can(principal, 'user.manage')) return <Empty>You do not have permission to manage accounts.</Empty>;
   let accounts;
   let roles;
+  let policy;
   try {
-    [accounts, roles] = await Promise.all([
+    [accounts, roles, { policy }] = await Promise.all([
       api('/accounts', z.array(accountSchema), { returnTo: '/accounts' }),
       api('/accounts/roles', z.array(roleOptionSchema), { returnTo: '/accounts' }),
+      api('/accounts/policy', mfaPolicyBodySchema, { returnTo: '/accounts' }),
     ]);
   } catch (err) {
     if (err instanceof ApiError && err.status === 403) return <AccessProblem mfaRequired={isMfaRequired(err)} />;
@@ -30,11 +32,14 @@ export default async function AccountsPage() {
           Either way the person still needs their authenticator app. Setting a password ends that account&apos;s sign-ins.
         </p>
       </header>
+      <Panel title="Sign-in policy" id="policy-h">
+        <PolicyPanel policy={policy} />
+      </Panel>
       <Panel title="Invite a person" id="invite-h">
         <InviteForm roles={roles} />
       </Panel>
       <Panel title="Accounts" id="accounts-h">
-        <ul className="space-y-2">{accounts.map((a) => <AccountRow key={a.id} account={a} self={a.id === principal.subject} roles={roles} />)}</ul>
+        <ul className="space-y-2">{accounts.map((a) => <AccountRow key={a.id} account={a} self={a.id === principal.subject} roles={roles} policy={policy} />)}</ul>
       </Panel>
     </div>
   );
