@@ -189,7 +189,7 @@ export class AdsService {
   }
 
   /** An ad is booked only with a live campaign and placement, an image that is cleared for the web, and real categories. */
-  private async checkAdReferences(db: PoolClient, input: AdInput): Promise<void> {
+  private async checkAdReferences(db: PoolClient, input: AdInput, checkImage = true): Promise<void> {
     const campaign = await db.query(`SELECT 1 FROM ad_campaign WHERE id = $1`, [input.campaignId]);
     if (campaign.rowCount === 0) throw new UnprocessableEntityException({ message: 'The campaign does not exist', reason: 'campaign_missing' });
     const placement = await db.query<{ allowed_formats: string[] }>(`SELECT allowed_formats FROM ad_placement WHERE id = $1`, [input.placementId]);
@@ -197,7 +197,7 @@ export class AdsService {
     if (!placement.rows[0].allowed_formats.includes(input.format)) {
       throw new UnprocessableEntityException({ message: 'The placement does not take this format', reason: 'format_not_allowed' });
     }
-    await assertAdImageCleared(db, input.mediaAssetId);
+    if (checkImage) await assertAdImageCleared(db, input.mediaAssetId);
     if (input.categoryIds.length > 0) {
       const found = await db.query(`SELECT count(*)::int AS n FROM category WHERE id = ANY ($1::uuid[])`, [input.categoryIds]);
       if (found.rows[0].n !== new Set(input.categoryIds).size) {
@@ -238,7 +238,9 @@ export class AdsService {
     return withTransaction(this.pool, async (db) => {
       const before = await this.getAd(db, id, true);
       this.requireVersion(before.version, input.expectedVersion);
-      await this.checkAdReferences(db, input);
+      // The image must be cleared for an ad that is live or that gets a new image. An ad that stays off may keep an image
+      // whose rights have lapsed, so it can always be switched off.
+      await this.checkAdReferences(db, input, input.active || input.mediaAssetId !== before.mediaAssetId);
       await this.writeAdRow(db, id, input);
       await db.query(`UPDATE ad SET version = version + 1 WHERE id = $1`, [id]);
       const after = await this.getAd(db, id);

@@ -14,7 +14,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => ({
 }));
 
 /** Renders the async server component, as the page would. */
-async function renderSlot(props: { variant: AdSlotVariant; lang: "en" | "bn"; strings: typeof en.ads }) {
+async function renderSlot(props: { variant: AdSlotVariant; lang: "en" | "bn"; strings: typeof en.ads; category?: string }) {
   return render(await AdSlot(props));
 }
 
@@ -104,7 +104,7 @@ describe("AdSlot", () => {
   });
 
   it("shows the live ad from the API when there is one (ADR-070)", async () => {
-    apiGet.mockResolvedValueOnce({
+    apiGet.mockResolvedValue({
       ad: {
         id: "00000000-0000-4000-8000-000000000001",
         title: "Spring offer",
@@ -124,9 +124,45 @@ describe("AdSlot", () => {
   });
 
   it("falls back to the placeholder when the API has no live ad", async () => {
-    apiGet.mockResolvedValueOnce({ ad: null });
+    apiGet.mockResolvedValue({ ad: null });
     const { container } = await renderSlot({ variant: "top", lang: "en", strings: en.ads });
     expect(container.firstElementChild).not.toHaveAttribute("data-ad-live");
     expect(container.querySelector("img")).toHaveAttribute("src", "/mock/ad-320x100.svg");
+  });
+
+  it("asks for the ad of each device, with the language and the section", async () => {
+    apiGet.mockResolvedValue({ ad: null });
+    await renderSlot({ variant: "top", lang: "bn", strings: bn.ads, category: "geopolitics" });
+    const urls = apiGet.mock.calls.map((c) => String(c[0])).sort();
+    expect(urls).toEqual([
+      "/public/ads/ad-top?locale=bn-BD&device=desktop&category=geopolitics",
+      "/public/ads/ad-top?locale=bn-BD&device=mobile&category=geopolitics",
+    ]);
+  });
+
+  it("draws one ad when both devices get the same ad, and one per width when they differ", async () => {
+    const ad = (id: string, title: string) => ({
+      ad: { id, title, imageUrl: `/public/media/${id}/hero`, clickUrl: `/api/ads/go?t=${id}`, openInNewTab: false },
+    });
+    apiGet.mockImplementation(async (path: string) =>
+      path.includes("device=desktop") ? ad("00000000-0000-4000-8000-0000000000d1", "Desktop offer") : ad("00000000-0000-4000-8000-0000000000e1", "Mobile offer"),
+    );
+    const { container } = await renderSlot({ variant: "band", lang: "en", strings: en.ads });
+    const shown = [...container.querySelectorAll("[data-ad-live] img")].map((i) => i.getAttribute("alt"));
+    expect(shown).toEqual(["Desktop offer", "Mobile offer"]);
+    expect(container.querySelector(".hidden.md\\:contents [data-ad-live]")).not.toBeNull();   // desktop: from md up
+    expect(container.querySelector(".md\\:hidden [data-ad-live]")).not.toBeNull();            // mobile: below md
+    for (const img of container.querySelectorAll("img")) expect(img).toHaveAttribute("loading", "lazy");
+  });
+
+  it("shows the placeholder for a device that has no live ad, and the live ad for the other", async () => {
+    apiGet.mockImplementation(async (path: string) =>
+      path.includes("device=desktop")
+        ? { ad: { id: "00000000-0000-4000-8000-0000000000d1", title: "Desktop offer", imageUrl: "/public/media/x/hero", clickUrl: "/api/ads/go?t=x", openInNewTab: false } }
+        : { ad: null },
+    );
+    const { container } = await renderSlot({ variant: "top", lang: "en", strings: en.ads });
+    expect(container.querySelectorAll("[data-ad-live]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-ad-slot]")).toHaveLength(2);
   });
 });

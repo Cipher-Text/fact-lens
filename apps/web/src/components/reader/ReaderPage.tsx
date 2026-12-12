@@ -60,7 +60,7 @@ export function ReaderPage({ lang, article, readNext }: Props) {
         switchFallback={switchFallback}
       />
       {/* The top ad row is below the header, full width (DR-295). */}
-      <AdSlot variant="top" lang={lang} strings={site.ads} />
+      <AdSlot variant="top" lang={lang} strings={site.ads} category={story.category} />
 
       <main id="main">
         <article className="rd-article" data-format={story.format}>
@@ -190,7 +190,7 @@ export function ReaderPage({ lang, article, readNext }: Props) {
               <ArticleBody
                 blocks={article.body}
                 context={article.context}
-                ad={<AdSlot variant="inline" lang={lang} strings={site.ads} />}
+                ad={<AdSlot variant="inline" lang={lang} strings={site.ads} category={story.category} />}
                 t={t}
               />
 
@@ -203,7 +203,7 @@ export function ReaderPage({ lang, article, readNext }: Props) {
         </article>
 
         {/* After the article: one full-width ad-band row (LAY-09). */}
-        <AdSlot variant="band" lang={lang} strings={site.ads} />
+        <AdSlot variant="band" lang={lang} strings={site.ads} category={story.category} />
 
         <ReadNext items={readNext} t={t} strings={site} />
       </main>

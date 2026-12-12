@@ -31,7 +31,7 @@ export function CategoryPageView({ page }: Props) {
       <SkipLink label={t.header.skipLink} />
       <SiteHeader lang={lang} path={`/category/${category}`} />
       {/* The top ad row is below the header, full width (DR-295). */}
-      <AdSlot variant="top" lang={lang} strings={t.ads} />
+      <AdSlot variant="top" lang={lang} strings={t.ads} category={category} />
       {/* tabIndex -1: the SkipLink target takes focus in every browser (DR-269). */}
       <main
         id="main"
@@ -61,7 +61,7 @@ export function CategoryPageView({ page }: Props) {
               t={t}
               className="pb-(--space-module)"
             />
-            <AdSlot variant="band" lang={lang} strings={t.ads} />
+            <AdSlot variant="band" lang={lang} strings={t.ads} category={category} />
           </>
         ) : null}
         {/* Analysis and opinion, directly above Most read (DR-415). After an ad row:
@@ -92,7 +92,7 @@ export function CategoryPageView({ page }: Props) {
                 "pb-(--space-module)",
               )}
             />
-            <AdSlot variant="band" lang={lang} strings={t.ads} />
+            <AdSlot variant="band" lang={lang} strings={t.ads} category={category} />
           </>
         ) : null}
         {/* More stories: the older stories, 10 at a time. After an ad row: space-module

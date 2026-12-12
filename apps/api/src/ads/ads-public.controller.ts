@@ -11,7 +11,8 @@ import { AdsPublicService } from './ads-public.service';
 const selectionQuerySchema = z.object({
   locale: localeCodeSchema.optional(),
   device: z.enum(['desktop', 'mobile']).optional(),
-  category: z.uuid().optional(),
+  /** A section's id or its key (the site knows the key). */
+  category: z.string().trim().min(1).max(100).optional(),
 });
 
 /** The reader's side of advertising (ADR-070). Public: the page asks, and a click follows a signed link. */

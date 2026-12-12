@@ -241,6 +241,7 @@ export class MediaService {
           AND (EXISTS (SELECT 1 FROM revision_media rm JOIN news s ON s.published_revision_id = rm.revision_id
                        WHERE rm.media_asset_id = m.id AND s.status = ANY ($2))
              OR EXISTS (SELECT 1 FROM ad a JOIN ad_campaign c ON c.id = a.campaign_id
+                         JOIN advertiser v ON v.id = c.advertiser_id AND v.status = 'active'
                          WHERE a.media_asset_id = m.id AND a.active AND c.status = 'active'
                            AND (c.start_at IS NULL OR c.start_at <= now()) AND (c.end_at IS NULL OR c.end_at > now()))
              OR ((EXISTS (SELECT 1 FROM tag t WHERE t.image_id = m.id AND t.status = 'active')

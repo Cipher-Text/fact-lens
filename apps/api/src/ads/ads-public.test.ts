@@ -88,7 +88,7 @@ describe.skipIf(!adminUrl)('ad selection and click redirect (database, G4)', () 
     const res = await t.anonymous('GET', '/public/ads/ad-top?device=mobile&locale=en');
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.ad).toMatchObject({ id: adId, title: 'Spring offer', imageUrl: `/public/media/${mediaId}/card`, openInNewTab: true });
+    expect(body.ad).toMatchObject({ id: adId, title: 'Spring offer', imageUrl: `/public/media/${mediaId}/hero`, openInNewTab: true });
     expect(body.ad.clickUrl.startsWith('/api/ads/go?t=')).toBe(true);
     expect(JSON.stringify(body)).not.toContain('shop.example');
   });
@@ -135,6 +135,56 @@ describe.skipIf(!adminUrl)('ad selection and click redirect (database, G4)', () 
       expect(JSON.parse((await t.anonymous('GET', '/public/ads/ad-top?device=mobile&locale=en')).body)).toEqual({ ad: null });
     } finally {
       await t.db.pool.query(`UPDATE feature_flag SET enabled = true WHERE key = 'ads.serving'`);
+    }
+  });
+
+  it('stops serving, and stops clicks, when the advertiser is archived', async () => {
+    const advertiser = (await t.db.pool.query(`SELECT c.advertiser_id AS id FROM ad a JOIN ad_campaign c ON c.id = a.campaign_id WHERE a.id = $1`, [adId])).rows[0].id;
+    await t.db.pool.query(`UPDATE advertiser SET status = 'archived' WHERE id = $1`, [advertiser]);
+    try {
+      const body = JSON.parse((await t.anonymous('GET', '/public/ads/ad-top?device=mobile&locale=en')).body);
+      expect(body).toEqual({ ad: null });
+      const token = signClick(adId, Date.now() + 60_000, SECRET);
+      expect((await t.anonymous('GET', `/ads/go?t=${encodeURIComponent(token)}`)).statusCode).toBe(404);
+      expect((await t.anonymous('GET', `/public/media/${mediaId}/hero`)).statusCode).toBe(404);
+    } finally {
+      await t.db.pool.query(`UPDATE advertiser SET status = 'active' WHERE id = $1`, [advertiser]);
+    }
+    expect(JSON.parse((await t.anonymous('GET', '/public/ads/ad-top?device=mobile&locale=en')).body).ad).not.toBeNull();
+  });
+
+  it('shows the placeholder, not a broken picture, when the image rights have lapsed or the web channel was withdrawn', async () => {
+    await t.db.pool.query(`UPDATE media_asset SET rights_expires_at = now() - interval '1 day' WHERE id = $1`, [mediaId]);
+    try {
+      expect(JSON.parse((await t.anonymous('GET', '/public/ads/ad-top?device=mobile&locale=en')).body)).toEqual({ ad: null });
+    } finally {
+      await t.db.pool.query(`UPDATE media_asset SET rights_expires_at = NULL WHERE id = $1`, [mediaId]);
+    }
+    await t.db.pool.query(`UPDATE media_asset SET permitted_channels = '{print}' WHERE id = $1`, [mediaId]);
+    try {
+      expect(JSON.parse((await t.anonymous('GET', '/public/ads/ad-top?device=mobile&locale=en')).body)).toEqual({ ad: null });
+    } finally {
+      await t.db.pool.query(`UPDATE media_asset SET permitted_channels = '{web}' WHERE id = $1`, [mediaId]);
+    }
+  });
+
+  it('serves the widest image copy, so a 970-pixel banner is not stretched', async () => {
+    const body = JSON.parse((await t.anonymous('GET', '/public/ads/ad-top?locale=en')).body);
+    expect(body.ad.imageUrl).toBe(`/public/media/${mediaId}/hero`);
+    expect((await t.anonymous('GET', body.ad.imageUrl)).statusCode).toBe(200);
+  });
+
+  it('matches a section by its key as well as its id, and an unknown section only matches untargeted ads', async () => {
+    const category = (await t.db.pool.query(`SELECT id, key FROM category LIMIT 1`)).rows[0];
+    await t.db.pool.query(`INSERT INTO ad_category_target (ad_id, category_id) VALUES ($1, $2)`, [adId, category.id]);
+    try {
+      const ask = async (q: string) => JSON.parse((await t.anonymous('GET', `/public/ads/ad-top?locale=en${q}`)).body).ad;
+      expect(await ask('')).toBeNull();                                           // no section given
+      expect((await ask(`&category=${category.key}`))?.id).toBe(adId);             // by key, as the site sends it
+      expect((await ask(`&category=${category.id}`))?.id).toBe(adId);              // by id
+      expect(await ask('&category=no-such-section')).toBeNull();
+    } finally {
+      await t.db.pool.query(`DELETE FROM ad_category_target WHERE ad_id = $1`, [adId]);
     }
   });
 

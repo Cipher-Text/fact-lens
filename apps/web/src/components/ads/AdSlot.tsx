@@ -70,6 +70,8 @@ type AdSlotProps = {
   variant: AdSlotVariant;
   lang: Lang;
   strings: Dictionary["ads"];
+  /** The section the page is about, by key (for example `geopolitics`), so an ad aimed at a section can show there. */
+  category?: string;
 };
 
 /**
@@ -80,52 +82,104 @@ type AdSlotProps = {
  * current tier. Only `top` loads at once; the others are lazy (9.1). Not a landmark: a
  * div with no aria-label; the visible label names the slot and is not hidden (DR-266).
  */
+type Device = "desktop" | "mobile";
+
 /**
  * The ad the API picks for this placement (ADR-070), or null. Any failure (no API, flag off, no live ad) gives null,
  * so the placeholder shows, as it did before the ads module existed.
  */
-async function liveAd(slot: AdSlotId, lang: Lang): Promise<AdSelection["ad"]> {
+async function liveAd(
+  slot: AdSlotId,
+  lang: Lang,
+  device: Device,
+  category: string | undefined,
+): Promise<AdSelection["ad"]> {
   try {
-    const { ad } = await apiGet(`/public/ads/${slot}?locale=${apiLocale(lang)}`, adSelectionSchema);
+    const query = new URLSearchParams({ locale: apiLocale(lang), device });
+    if (category) query.set("category", category);
+    const { ad } = await apiGet(`/public/ads/${slot}?${query}`, adSelectionSchema);
     return ad;
   } catch {
     return null;
   }
 }
 
-export async function AdSlot({ variant, lang, strings }: AdSlotProps) {
-  const { slot, sources, fallback } = tiers[variant];
-  const live = await liveAd(slot, lang);
-  if (live) {
-    return (
-      <div
-        data-ad-slot={variant === "inline" ? "ad-inline" : slot}
-        data-ad-live=""
-        className={cn(rowClass[variant], "bg-surface-alt")}
-      >
-        <p className="flex min-h-(--ad-label) items-center font-ui text-xs leading-tight font-semibold text-ink-muted">
-          {strings.label}
-        </p>
-        <div className={cn("flex justify-center", boxClass[variant])}>
-          <a
-            href={live.clickUrl}
-            target={live.openInNewTab ? "_blank" : undefined}
-            rel="sponsored noopener"
-            className="flex max-h-full max-w-full items-center justify-center"
-          >
-            <img
-              src={live.imageUrl}
-              alt={live.title}
-              loading={variant === "top" ? "eager" : "lazy"}
-              decoding="async"
-              className="block max-h-full max-w-full object-contain"
-            />
-          </a>
-        </div>
+/** One live ad in its slot. `eager` loads the picture at once; only the top row does, and only when it is the one shown. */
+function LiveAd({
+  ad,
+  variant,
+  strings,
+  eager,
+}: {
+  ad: NonNullable<AdSelection["ad"]>;
+  variant: AdSlotVariant;
+  strings: Dictionary["ads"];
+  eager: boolean;
+}) {
+  const { slot } = tiers[variant];
+  return (
+    <div
+      data-ad-slot={variant === "inline" ? "ad-inline" : slot}
+      data-ad-live=""
+      className={cn(rowClass[variant], "bg-surface-alt")}
+    >
+      <p className="flex min-h-(--ad-label) items-center font-ui text-xs leading-tight font-semibold text-ink-muted">
+        {strings.label}
+      </p>
+      <div className={cn("flex justify-center", boxClass[variant])}>
+        <a
+          href={ad.clickUrl}
+          target={ad.openInNewTab ? "_blank" : undefined}
+          rel="sponsored noopener"
+          className="flex max-h-full max-w-full items-center justify-center"
+        >
+          <img
+            src={ad.imageUrl}
+            alt={ad.title}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            className="block max-h-full max-w-full object-contain"
+          />
+        </a>
       </div>
-    );
+    </div>
+  );
+}
+
+/**
+ * The page is built on the server and may be cached, so it cannot know the reader's device. It asks for the ad of
+ * each device and shows the one that fits the width: from `md` (768) the desktop ad, below it the mobile ad. When both
+ * are the same ad (the usual case, an ad for everyone) it is drawn once. A device with no live ad shows the placeholder.
+ */
+export async function AdSlot({ variant, lang, strings, category }: AdSlotProps) {
+  const { slot } = tiers[variant];
+  const [desktop, mobile] = await Promise.all([
+    liveAd(slot, lang, "desktop", category),
+    liveAd(slot, lang, "mobile", category),
+  ]);
+  if (!desktop && !mobile) return AdSlotPlaceholder({ variant, lang, strings });
+  const eager = variant === "top";
+  if (desktop && mobile && desktop.id === mobile.id) {
+    return <LiveAd ad={desktop} variant={variant} strings={strings} eager={eager} />;
   }
-  return AdSlotPlaceholder({ variant, lang, strings });
+  return (
+    <>
+      <div className="hidden md:contents">
+        {desktop ? (
+          <LiveAd ad={desktop} variant={variant} strings={strings} eager={false} />
+        ) : (
+          AdSlotPlaceholder({ variant, lang, strings })
+        )}
+      </div>
+      <div className="contents md:hidden">
+        {mobile ? (
+          <LiveAd ad={mobile} variant={variant} strings={strings} eager={false} />
+        ) : (
+          AdSlotPlaceholder({ variant, lang, strings })
+        )}
+      </div>
+    </>
+  );
 }
 
 /**

@@ -15,6 +15,7 @@ export interface AdsOptions {
   redirectSecret: string | null;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_TTL_MINUTES = 10;
 const DEFAULT_CLICK_LIMIT = { limit: 30, windowSeconds: 60 };
 
@@ -44,6 +45,17 @@ export class AdsPublicService {
     return parsed.success ? parsed.data : DEFAULT_TTL_MINUTES;
   }
 
+  /**
+   * The section the page is about, as an id. The site knows a section by its key (`geopolitics`), the ad targets by id,
+   * so either is accepted. One that does not exist is no section, which matches only ads that do not target one.
+   */
+  private async categoryIdOf(value: string | null): Promise<string | null> {
+    if (!value) return null;
+    const { rows } = await this.pool.query<{ id: string }>(
+      UUID.test(value) ? 'SELECT id FROM category WHERE id = $1::uuid' : 'SELECT id FROM category WHERE key = $1', [value]);
+    return rows[0]?.id ?? null;
+  }
+
   /** One ad for the placement, or `{ ad: null }`. The site then shows its placeholder, as it does today. */
   async select(placementKey: string, ctx: SelectionContext): Promise<AdSelection> {
     if (!(await this.flagOn('ads.serving'))) return { ad: null };
@@ -55,16 +67,21 @@ export class AdsPublicService {
               coalesce((SELECT array_agg(t.category_id::text) FROM ad_category_target t WHERE t.ad_id = a.id), '{}') AS category_ids
          FROM ad a
          JOIN ad_campaign c ON c.id = a.campaign_id
+         JOIN advertiser v ON v.id = c.advertiser_id AND v.status = 'active'
          JOIN ad_placement p ON p.id = a.placement_id
+         JOIN media_asset m ON m.id = a.media_asset_id
         WHERE p.key = $1 AND a.active AND c.status = 'active'
-          AND (c.start_at IS NULL OR c.start_at <= now()) AND (c.end_at IS NULL OR c.end_at > now())`,
+          AND (c.start_at IS NULL OR c.start_at <= now()) AND (c.end_at IS NULL OR c.end_at > now())
+          -- An image readers cannot be given (rights lapsed, no longer cleared for the web) is a broken picture, so the slot shows its placeholder instead.
+          AND m.processing_state = 'ready' AND 'web' = ANY (m.permitted_channels)
+          AND (m.rights_expires_at IS NULL OR m.rights_expires_at > now())`,
       [placementKey],
     );
     const candidates: AdCandidate[] = rows.map((r) => ({
       id: r.id, mediaAssetId: r.media_asset_id, title: r.title, openInNewTab: r.open_in_new_tab, weight: r.weight,
       deviceTarget: r.device_target, locale: r.locale, categoryIds: r.category_ids,
     }));
-    const chosen = chooseAd(candidates, ctx);
+    const chosen = chooseAd(candidates, { ...ctx, categoryId: await this.categoryIdOf(ctx.categoryId) });
     if (!chosen) return { ad: null };
 
     const ttl = await this.ttlMinutes();
@@ -73,7 +90,8 @@ export class AdsPublicService {
       ad: {
         id: chosen.id,
         title: chosen.title,
-        imageUrl: `/public/media/${chosen.mediaAssetId}/card`,
+        // The widest copy: a banner is up to 970 pixels across, and the 800-pixel "card" copy would be stretched.
+        imageUrl: `/public/media/${chosen.mediaAssetId}/hero`,
         clickUrl: `/api/ads/go?t=${encodeURIComponent(token)}`,
         openInNewTab: chosen.openInNewTab,
       },
@@ -113,6 +131,7 @@ export class AdsPublicService {
     if (!adId) return null;
     const { rows } = await this.pool.query<{ target_url: string }>(
       `SELECT a.target_url FROM ad a JOIN ad_campaign c ON c.id = a.campaign_id
+         JOIN advertiser v ON v.id = c.advertiser_id AND v.status = 'active'
         WHERE a.id = $1 AND a.active AND c.status = 'active'
           AND (c.start_at IS NULL OR c.start_at <= now()) AND (c.end_at IS NULL OR c.end_at > now())`,
       [adId],

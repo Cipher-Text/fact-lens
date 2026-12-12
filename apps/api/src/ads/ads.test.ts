@@ -52,6 +52,30 @@ describe.skipIf(!adminUrl)('advertising admin API (database, G2)', () => {
     openInNewTab: true, priority: 0, weight: 1, deviceTarget: 'all', locale: null, categoryIds: [], active: true, reason: 'booking',
   });
 
+  it('lets an ad whose image rights have lapsed be switched off, but not stay on or get a lapsed image', async () => {
+    const campaignId = await campaign(await advertiser());
+    const place = await placementId();
+    const media = await image(['web']);
+    const made = await call('POST', '/ads/ads', adBody(campaignId, place, media));
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    await t.db.pool.query(`UPDATE media_asset SET rights_expires_at = now() - interval '1 day' WHERE id = $1`, [media]);
+
+    const change = (over: object) => call('PUT', `/ads/ads/${made.body.id}`, { ...adBody(campaignId, place, media), expectedVersion: made.body.version, ...over });
+    const stillOn = await change({ title: 'Renamed' });
+    expect(stillOn.status).toBe(422);                                   // live with lapsed rights: refused
+    expect(stillOn.body.error.details.reason).toBe('ad_image_rights_expired');
+    const off = await change({ active: false });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);             // switching it off is always allowed
+    expect(off.body.active).toBe(false);
+
+    const fresh = await image(['web']);
+    const swapped = await call('PUT', `/ads/ads/${made.body.id}`, { ...adBody(campaignId, place, fresh), active: false, expectedVersion: off.body.version });
+    expect(swapped.status, JSON.stringify(swapped.body)).toBe(200);     // a new, cleared image is fine
+    await t.db.pool.query(`UPDATE media_asset SET permitted_channels = '{}' WHERE id = $1`, [fresh]);
+    const badSwap = await call('PUT', `/ads/ads/${made.body.id}`, { ...adBody(campaignId, place, fresh), active: false, mediaAssetId: media, expectedVersion: swapped.body.version });
+    expect(badSwap.status).toBe(422);                                   // a changed image must itself be cleared
+  });
+
   it('needs ads.manage for every route', async () => {
     expect((await call('GET', '/ads/advertisers', undefined, ['reporter'])).status).toBe(403);
     expect((await call('GET', '/ads/placements', undefined, ['reporter'])).status).toBe(403);

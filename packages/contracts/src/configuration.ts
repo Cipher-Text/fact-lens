@@ -187,7 +187,7 @@ export type FeatureFlagKey = (typeof featureFlagKeys)[number];
  * it (runtime-configuration plan, R6). The others have their feature still to build; each joins this list when its
  * feature reads the flag.
  */
-export const wiredFeatureFlagKeys = ['ai.assist', 'ingestion.rss', 'analytics.news_views', 'cards.generation'] as const satisfies readonly FeatureFlagKey[];
+export const wiredFeatureFlagKeys = ['ai.assist', 'ingestion.rss', 'analytics.news_views', 'cards.generation', 'ads.serving', 'ads.redirect'] as const satisfies readonly FeatureFlagKey[];
 
 export const featureFlagSchema = z.object({
   key: z.string(),
