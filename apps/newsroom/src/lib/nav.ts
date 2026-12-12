@@ -17,6 +17,7 @@ export const navItems: readonly NavItem[] = [
   { href: '/analytics', label: 'Analytics', anyOf: ['analytics.read'] },
   { href: '/taxonomy', label: 'Sections, regions and tags', anyOf: ['taxonomy.manage'] },
   { href: '/calendar', label: 'Publishing calendar', anyOf: ['news.publish'] },
+  { href: '/accounts', label: 'Accounts', anyOf: ['user.manage'] },
   { href: '/config', label: 'Configuration', anyOf: ['config.manage'] },
   { href: '/advertising', label: 'Advertising', anyOf: ['ads.manage'] },
 ];

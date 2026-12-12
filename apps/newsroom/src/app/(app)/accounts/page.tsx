@@ -1,0 +1,41 @@
+import { z } from 'zod';
+import { accountSchema, roleOptionSchema } from '@fact-lens/contracts';
+import { AccountRow, InviteForm } from '@/components/AccountParts';
+import { AccessProblem, Empty, Panel } from '@/components/ui';
+import { ApiError, api, getPrincipal, isMfaRequired } from '@/lib/current';
+import { can } from '@/lib/nav';
+
+export const metadata = { title: 'Accounts' };
+
+export default async function AccountsPage() {
+  const principal = await getPrincipal();
+  if (!can(principal, 'user.manage')) return <Empty>You do not have permission to manage accounts.</Empty>;
+  let accounts;
+  let roles;
+  try {
+    [accounts, roles] = await Promise.all([
+      api('/accounts', z.array(accountSchema), { returnTo: '/accounts' }),
+      api('/accounts/roles', z.array(roleOptionSchema), { returnTo: '/accounts' }),
+    ]);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 403) return <AccessProblem mfaRequired={isMfaRequired(err)} />;
+    throw err;
+  }
+  return (
+    <div className="max-w-4xl space-y-6">
+      <header>
+        <h1 className="text-xl font-semibold">Accounts</h1>
+        <p className="mt-1 text-sm text-muted">
+          The people who sign in to the newsroom. Invite someone with a one-time link, or set a password for an account yourself.
+          Either way the person still needs their authenticator app. Setting a password ends that account&apos;s sign-ins.
+        </p>
+      </header>
+      <Panel title="Invite a person" id="invite-h">
+        <InviteForm roles={roles} />
+      </Panel>
+      <Panel title="Accounts" id="accounts-h">
+        <ul className="space-y-2">{accounts.map((a) => <AccountRow key={a.id} account={a} self={a.id === principal.subject} roles={roles} />)}</ul>
+      </Panel>
+    </div>
+  );
+}

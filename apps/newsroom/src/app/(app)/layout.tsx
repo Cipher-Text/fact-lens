@@ -30,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <span className="block font-medium">{principal.subject}</span>
               <span className="block text-xs text-muted">{principal.roles.join(', ') || 'no role'}</span>
             </span>
+            <a href="/account" className="underline">Your account</a>
             <form action="/auth/logout" method="post">
               <button type="submit" className="rounded-lg border border-line bg-panel px-3 py-1.5 font-medium">Sign out</button>
             </form>

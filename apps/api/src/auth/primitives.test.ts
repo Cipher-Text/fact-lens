@@ -1,10 +1,24 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
-import { hashPassword, verifyAgainstDummy, verifyPassword } from './credentials';
+import { hashPassword, isCommonPassword, verifyAgainstDummy, verifyPassword } from './credentials';
 import { base32Decode, base32Encode, codeAt, newSecret, otpauthUrl, stepAt, verifyCode } from './totp';
 import { createTokenVerifier } from './token-verifier';
 import { decryptSecret, encryptSecret, hashRefreshToken, issueAccessToken, newRefreshToken } from './tokens';
+
+describe('the common-password check', () => {
+  it('refuses common passwords, dressed-up ones, repeats and runs', () => {
+    for (const bad of ['password1234', 'Password123!', 'P@ssw0rd2024', 'qwertyuiop12', 'aaaaaaaaaaaa', 'abcdabcdabcd', '123456789012', 'qwertyuiopas', 'zyxwvutsrqpo', 'factlens2026!']) {
+      expect(isCommonPassword(bad), bad).toBe(true);
+    }
+  });
+
+  it('accepts passphrases and ordinary long passwords', () => {
+    for (const good of ['correct horse battery staple', 'a long and uncommon phrase', 'another long uncommon phrase', 'my-password-is-not-this-one', 'tr0ub4dor&3-and-more']) {
+      expect(isCommonPassword(good), good).toBe(false);
+    }
+  });
+});
 
 describe('password hashing (Argon2id)', () => {
   it('accepts the right password and refuses a wrong one', async () => {

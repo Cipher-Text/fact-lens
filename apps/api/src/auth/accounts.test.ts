@@ -53,6 +53,13 @@ describe.skipIf(!adminUrl)('account administration (database)', () => {
     expect(JSON.stringify(found)).not.toMatch(/password|secret|hash/i);
   });
 
+  it('lists the roles that can be given, for administrators only', async () => {
+    const res = await t.call({ method: 'GET', url: '/accounts/roles' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'admin' }), expect.objectContaining({ key: 'reporter' })]));
+    expect((await t.call({ method: 'GET', url: '/accounts/roles', roles: ['reporter'] })).status).toBe(403);
+  });
+
   it('refuses an invitation from someone without user.manage, and an unknown role', async () => {
     expect((await invite('denied@example.org', ['reporter'], ['reporter'])).status).toBe(403);
     expect((await invite('badrole@example.org', ['no_such_role'])).status).toBe(400);
@@ -140,6 +147,56 @@ describe.skipIf(!adminUrl)('account administration (database)', () => {
     expect(after.statusCode).toBe(401);
   });
 
+  it('lets an administrator set another account\'s password, which ends its sign-ins; the old password stops working', async () => {
+    const acc = await onboarded('pwset@example.org');
+    const NEW = 'another long uncommon phrase';
+    expect((await t.call({ method: 'PUT', url: `/accounts/${acc.id}/password`, roles: ['reporter'], body: { newPassword: NEW } })).status).toBe(403);
+    expect((await t.call({ method: 'PUT', url: `/accounts/${acc.id}/password`, roles: ['admin'], body: { newPassword: 'short' } })).status).toBe(400);
+    const res = await t.call({ method: 'PUT', url: `/accounts/${acc.id}/password`, roles: ['admin'], body: { newPassword: NEW } });
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toMatch(/password|hash/i);
+    expect((await signIn('pwset@example.org')).statusCode).toBe(401);
+    expect((await t.anonymous('POST', '/auth/sign-in', { email: 'pwset@example.org', password: NEW })).statusCode).toBe(200);
+  });
+
+  it('does not let a disabled account turn itself back on with a link issued before it was disabled', async () => {
+    const made = await invite('disabled-link@example.org');
+    await t.call({ method: 'PUT', url: `/accounts/${made.body.userId}/status`, roles: ['admin'], body: { status: 'disabled' } });
+    const res = await accept(tokenFrom(made.body.link));
+    expect(res.statusCode).toBe(400);
+    expect((await list()).find((a) => a.id === made.body.userId)?.status).toBe('disabled');
+  });
+
+  it('keeps at least one active administrator, and stops an administrator removing or turning off their own account', async () => {
+    const put = (id: string, what: 'roles' | 'status', body: unknown, sub?: string) =>
+      t.call({ method: 'PUT', url: `/accounts/${id}/${what}`, roles: ['admin'], body, ...(sub ? { sub } : {}) });
+    const first = await onboarded('admin-one@example.org', ['admin']);
+    const others = (await list()).filter((a) => a.id !== first.id && a.status === 'active' && a.roleKeys.includes('admin'));
+    // Only the account that is the last active administrator is protected, so make it the only one.
+    for (const o of others) await t.db.pool.query(`DELETE FROM user_role WHERE user_id = $1 AND role_key = 'admin'`, [o.id]);
+    const lastRole = await put(first.id, 'roles', { roleKeys: ['reporter'] });
+    expect(lastRole.status).toBe(409);
+    expect((await put(first.id, 'status', { status: 'disabled' })).status).toBe(409);
+    const second = await onboarded('admin-two@example.org', ['admin']);
+    expect((await put(first.id, 'roles', { roleKeys: ['admin', 'reporter'] })).status).toBe(200);
+    expect((await put(first.id, 'roles', { roleKeys: ['reporter'] }, first.id)).status).toBe(400);
+    expect((await put(first.id, 'status', { status: 'disabled' }, first.id)).status).toBe(400);
+    expect((await put(first.id, 'status', { status: 'disabled' })).status).toBe(200);
+    expect((await put(second.id, 'status', { status: 'disabled' })).status).toBe(409);
+  });
+
+  it('lets a person change their own password with the current one, and ends their sign-ins', async () => {
+    const acc = await onboarded('own-pw@example.org');
+    const NEW = 'a different long uncommon phrase';
+    const change = (body: unknown) => t.call({ method: 'PUT', url: '/me/password', roles: ['reporter'], sub: acc.id, body });
+    expect((await change({ currentPassword: 'not the password at all', newPassword: NEW })).status).toBe(400);
+    expect((await change({ currentPassword: PASSWORD, newPassword: PASSWORD })).status).toBe(400);
+    expect((await change({ currentPassword: PASSWORD, newPassword: 'short' })).status).toBe(400);
+    expect((await change({ currentPassword: PASSWORD, newPassword: NEW })).status).toBe(204);
+    expect((await signIn('own-pw@example.org')).statusCode).toBe(401);
+    expect((await t.anonymous('POST', '/auth/sign-in', { email: 'own-pw@example.org', password: NEW })).statusCode).toBe(200);
+  });
+
   it('refuses to turn on an account that has not finished setting up', async () => {
     const made = await invite('unfinished@example.org');
     const res = await t.call({ method: 'PUT', url: `/accounts/${made.body.userId}/status`, roles: ['admin'], body: { status: 'active' } });
@@ -150,7 +207,7 @@ describe.skipIf(!adminUrl)('account administration (database)', () => {
     const actions = await t.db.pool.query(
       `SELECT DISTINCT action FROM audit_event WHERE action LIKE 'account.%' OR action LIKE 'auth.%' ORDER BY action`);
     const names = actions.rows.map((r) => r.action);
-    for (const expected of ['account.invite', 'account.invitation_accepted', 'account.mfa_confirmed', 'account.roles', 'account.disabled', 'account.enabled']) {
+    for (const expected of ['account.invite', 'account.invitation_accepted', 'account.mfa_confirmed', 'account.roles', 'account.password_set', 'account.password_changed', 'account.password_change_failed', 'account.disabled', 'account.enabled']) {
       expect(names).toContain(expected);
     }
   });

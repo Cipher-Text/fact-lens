@@ -18,7 +18,7 @@ const selectionQuerySchema = z.object({
 @Controller()
 export class AdsPublicController {
   constructor(
-    private readonly ads: AdsPublicService,
+    @Inject(AdsPublicService) private readonly ads: AdsPublicService,
     @Optional() @Inject(TRUST_PROXY) private readonly trustProxy: boolean = false,
   ) {}
 

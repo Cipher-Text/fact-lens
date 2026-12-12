@@ -66,6 +66,10 @@ export type PasswordChange = z.infer<typeof passwordChangeSchema>;
 /** A role key as stored in app_role (lowercase, letters, digits, underscores). */
 export const roleKeySchema = z.string().regex(/^[a-z][a-z0-9_]*$/).max(64);
 
+/** A role an account can hold, for the administrator's pickers. */
+export const roleOptionSchema = z.object({ key: roleKeySchema, name: z.string(), description: z.string().nullable() });
+export type RoleOption = z.infer<typeof roleOptionSchema>;
+
 export const invitationCreateSchema = z
   .object({
     email: emailSchema,
@@ -108,6 +112,10 @@ export type AccountRoles = z.infer<typeof accountRolesSchema>;
 /** Turning an account on or off. Only an account that has finished setting up can be turned on. */
 export const accountStatusChangeSchema = z.object({ status: z.enum(['active', 'disabled']) }).strict();
 export type AccountStatusChange = z.infer<typeof accountStatusChangeSchema>;
+
+/** An administrator sets a new password for another account. The account's authenticator app is unchanged. */
+export const adminPasswordSetSchema = z.object({ newPassword: passwordSchema }).strict();
+export type AdminPasswordSet = z.infer<typeof adminPasswordSetSchema>;
 
 /** Accepting an invitation returns the authenticator setup and a short-lived token for confirming it. */
 export const invitationAcceptedSchema = mfaEnrolmentSchema.extend({ enrolmentToken: z.string().min(1) });

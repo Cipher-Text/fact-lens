@@ -87,7 +87,7 @@ Already in place and checked: cookies are HTTP-only with SameSite set (Strict fo
 
 Known limits, to decide or fix before launch:
 
-- **The common-password list is short.** It needs the full list.
+- **The common-password list is short.** The check now also ignores case, undoes letter swaps, ignores digits and symbols added at either end, and refuses repeats, alphabet runs and keyboard rows, so `Password123!` and `P@ssw0rd2024` are refused. It is still a built-in list of about a hundred words, not a breach corpus: a full list (for example the top 100,000) is still to add.
 - **Refresh sharing is per process.** Several newsroom instances need a shared store (ADR-047).
 - **A lock can be triggered from outside.** Five wrong passwords lock an account for 15 minutes. That is accepted, and it is logged.
 - **Headers are not reviewed.** A Content-Security-Policy and the other security headers for the newsroom and the public site have not been checked in this step.

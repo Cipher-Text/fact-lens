@@ -3,7 +3,7 @@ import {
   BadRequestException, ConflictException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import type {
-  Account, AccountRoles, AccountStatusChange, Invitation, InvitationAccepted, InvitationCreate, RecoveryCodes,
+  Account, AccountRoles, AccountStatusChange, AdminPasswordSet, Invitation, InvitationAccepted, InvitationCreate, PasswordChange, RecoveryCodes, RoleOption,
 } from '@fact-lens/contracts';
 import { jwtVerify, SignJWT } from 'jose';
 import type { Pool, PoolClient } from 'pg';
@@ -11,7 +11,7 @@ import { AuditService } from '../audit/audit.service';
 import type { Actor } from '../common/http';
 import { PG_POOL } from '../db/pool';
 import { withTransaction } from '../db/transaction';
-import { hashPassword, isCommonPassword } from './credentials';
+import { hashPassword, isCommonPassword, verifyPassword } from './credentials';
 import { SIGNIN_OPTIONS, type SignInOptions } from './sign-in.options';
 import { decryptSecret, encryptSecret, hashRefreshToken } from './tokens';
 import { newSecret, otpauthUrl, verifyCode } from './totp';
@@ -38,6 +38,13 @@ export class AccountsService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(SIGNIN_OPTIONS) private readonly options: SignInOptions | null,
   ) {}
+
+  /** The roles that exist, by name, for choosing roles when inviting or changing an account. */
+  async roleOptions(): Promise<RoleOption[]> {
+    const { rows } = await this.pool.query<{ key: string; name: string; description: string | null }>(
+      'SELECT key, name, description FROM app_role ORDER BY lower(name), key');
+    return rows;
+  }
 
   async list(): Promise<Account[]> {
     const { rows } = await this.pool.query<{
@@ -107,6 +114,11 @@ export class AccountsService {
       if (!inv || inv.used_at || inv.expires_at.getTime() <= Date.now()) {
         throw new BadRequestException({ message: 'This invitation is no longer valid. Ask for a new one.', reason: 'invalid_invitation' });
       }
+      // A disabled account must not turn itself back on through a link issued before it was disabled.
+      const state = await db.query<{ status: string }>('SELECT status FROM app_user WHERE id = $1 FOR UPDATE', [inv.user_id]);
+      if (state.rows[0]?.status === 'disabled') {
+        throw new BadRequestException({ message: 'This invitation is no longer valid. Ask for a new one.', reason: 'invalid_invitation' });
+      }
       await db.query('UPDATE auth_invitation SET used_at = now() WHERE id = $1', [inv.id]);
       await db.query(`UPDATE app_user SET password_hash = $2, status = 'invited', failed_sign_ins = 0, locked_until = NULL WHERE id = $1`, [inv.user_id, hash]);
       await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [inv.user_id]);
@@ -171,10 +183,64 @@ export class AccountsService {
   async setRoles(userId: string, input: AccountRoles, actor: Actor): Promise<Account> {
     await withTransaction(this.pool, async (db) => {
       await this.requireUser(db, userId);
+      if (!input.roleKeys.includes('admin')) {
+        if (userId === actor.principal.subject) {
+          throw new BadRequestException({ message: 'You cannot remove your own administrator role.', reason: 'own_account' });
+        }
+        await this.requireAnotherAdmin(db, userId);
+      }
       await this.setRoleRows(db, userId, input.roleKeys);
       await this.audit.record({
         actorType: 'human', actorId: actor.principal.subject, action: 'account.roles', objectType: 'account', objectId: userId,
         requestId: actor.requestId, metadata: { roles: input.roleKeys },
+      }, db);
+    });
+    return this.one(userId);
+  }
+
+  /**
+   * A person changes their own password. The current one must be right. Every sign-in of the account ends, this one
+   * included, so the person signs in again with the new password. A wrong current password is audited.
+   */
+  async changeOwnPassword(userId: string, input: PasswordChange, actor: Actor): Promise<void> {
+    if (isCommonPassword(input.newPassword)) throw new BadRequestException({ message: 'Choose a less common password.', reason: 'common_password' });
+    const { rows } = await this.pool.query<{ id: string; password_hash: string | null; status: string }>(
+      'SELECT id, password_hash, status FROM app_user WHERE id::text = $1', [userId]);
+    const user = rows[0];
+    if (!user || !user.password_hash || user.status !== 'active') throw new NotFoundException('Not found');
+    if (!(await verifyPassword(input.currentPassword, user.password_hash))) {
+      await this.audit.record({
+        actorType: 'human', actorId: userId, action: 'account.password_change_failed', objectType: 'account', objectId: user.id, requestId: actor.requestId,
+      });
+      throw new BadRequestException({ message: 'The current password is not correct.', reason: 'wrong_password' });
+    }
+    const hash = await hashPassword(input.newPassword);
+    await withTransaction(this.pool, async (db) => {
+      await db.query('UPDATE app_user SET password_hash = $2, failed_sign_ins = 0, locked_until = NULL WHERE id = $1 AND status = \'active\'', [user.id, hash]);
+      await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [user.id]);
+      await this.audit.record({
+        actorType: 'human', actorId: userId, action: 'account.password_changed', objectType: 'account', objectId: user.id, requestId: actor.requestId,
+      }, db);
+    });
+  }
+
+  /**
+   * An administrator sets a new password for another account. Its sign-ins end and a lock is lifted; the authenticator
+   * app stays, so the account still needs a code. An administrator changes their own password another way.
+   */
+  async setPassword(userId: string, input: AdminPasswordSet, actor: Actor): Promise<Account> {
+    if (userId === actor.principal.subject) {
+      throw new BadRequestException({ message: 'Change your own password from your account, not here.', reason: 'own_account' });
+    }
+    if (isCommonPassword(input.newPassword)) throw new BadRequestException({ message: 'Choose a less common password.', reason: 'common_password' });
+    const hash = await hashPassword(input.newPassword);
+    await withTransaction(this.pool, async (db) => {
+      await this.requireUser(db, userId);
+      await db.query('UPDATE app_user SET password_hash = $2, failed_sign_ins = 0, locked_until = NULL WHERE id = $1', [userId, hash]);
+      await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+      await this.audit.record({
+        actorType: 'human', actorId: actor.principal.subject, action: 'account.password_set', objectType: 'account', objectId: userId,
+        requestId: actor.requestId,
       }, db);
     });
     return this.one(userId);
@@ -185,8 +251,13 @@ export class AccountsService {
     await withTransaction(this.pool, async (db) => {
       const user = await this.requireUser(db, userId);
       if (input.status === 'disabled') {
+        if (userId === actor.principal.subject) {
+          throw new BadRequestException({ message: 'You cannot turn off your own account.', reason: 'own_account' });
+        }
+        await this.requireAnotherAdmin(db, userId);
         await db.query(`UPDATE app_user SET status = 'disabled' WHERE id = $1`, [userId]);
         await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+        await db.query('UPDATE auth_invitation SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
       } else {
         const factor = await db.query('SELECT 1 FROM mfa_factor WHERE user_id = $1 AND confirmed_at IS NOT NULL', [userId]);
         if (!user.password_hash || !factor.rows[0]) {
@@ -217,6 +288,22 @@ export class AccountsService {
     const { rows } = await db.query<{ password_hash: string | null }>('SELECT password_hash FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
     if (!rows[0]) throw new NotFoundException('Not found');
     return rows[0];
+  }
+
+  /**
+   * Refuses a change that would leave the newsroom with no active administrator. It matters only when the account is
+   * itself an active administrator; the other administrators are locked so two changes cannot each see the other one.
+   */
+  private async requireAnotherAdmin(db: Db, userId: string): Promise<void> {
+    const self = await db.query(
+      `SELECT 1 FROM app_user u JOIN user_role ur ON ur.user_id = u.id WHERE u.id = $1 AND u.status = 'active' AND ur.role_key = 'admin'`, [userId]);
+    if (!self.rows[0]) return;
+    const others = await db.query(
+      `SELECT u.id FROM app_user u JOIN user_role ur ON ur.user_id = u.id
+        WHERE ur.role_key = 'admin' AND u.status = 'active' AND u.id <> $1 FOR UPDATE OF u`, [userId]);
+    if (!others.rows[0]) {
+      throw new ConflictException({ message: 'This is the last active administrator. Make another account an administrator first.', reason: 'last_admin' });
+    }
   }
 
   private async setRoleRows(db: Db, userId: string, roleKeys: string[]): Promise<void> {

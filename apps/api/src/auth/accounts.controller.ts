@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Optional, Param, ParseUUIDPipe, Post, Put, Req, Res } from '@nestjs/common';
 import {
-  accountRolesSchema, accountStatusChangeSchema, enrolmentConfirmSchema, invitationAcceptSchema, invitationCreateSchema,
-  type Account, type Invitation, type InvitationAccepted, type Principal, type RecoveryCodes,
+  accountRolesSchema, accountStatusChangeSchema, adminPasswordSetSchema, enrolmentConfirmSchema, invitationAcceptSchema, invitationCreateSchema,
+  type Account, type Invitation, type RoleOption, type InvitationAccepted, type Principal, type RecoveryCodes,
 } from '@fact-lens/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { parse } from '../common/http';
@@ -22,6 +22,12 @@ export class AccountsController {
     return this.accounts.list();
   }
 
+  /** The roles that can be given to an account. */
+  @Get('roles')
+  roles(): Promise<RoleOption[]> {
+    return this.accounts.roleOptions();
+  }
+
   /** Invites a new person. The one-time link is returned here, once, for the administrator to pass on. */
   @Post('invitations')
   invite(@Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest): Promise<Invitation> {
@@ -34,8 +40,14 @@ export class AccountsController {
     return this.accounts.reissue(id, actorOf(p, req));
   }
 
+  /** Sets a new password for another account (for someone who cannot use a link). Ends its sign-ins and lifts a lock. */
+  @Put(':id/password')
+  password(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest): Promise<Account> {
+    return this.accounts.setPassword(id, parse(adminPasswordSetSchema, body), actorOf(p, req));
+  }
+
   @Put(':id/roles')
-  roles(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest): Promise<Account> {
+  setRoles(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest): Promise<Account> {
     return this.accounts.setRoles(id, parse(accountRolesSchema, body), actorOf(p, req));
   }
 

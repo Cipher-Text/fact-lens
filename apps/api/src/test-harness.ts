@@ -56,6 +56,7 @@ import { SignInController } from './auth/sign-in.controller';
 import { SignInService } from './auth/sign-in.service';
 import { AccountsService } from './auth/accounts.service';
 import { AccountsController, InvitationsController } from './auth/accounts.controller';
+import { OwnPasswordController } from './auth/own-password.controller';
 import { SIGNIN_OPTIONS, type SignInOptions } from './auth/sign-in.options';
 import { PublicTrendingController, TrendingController } from './search/trending.controller';
 
@@ -106,7 +107,7 @@ export async function startTestApp<S extends ObjectStorage = MemoryStorage>(
       .setIssuer(ISSUER).setAudience(AUDIENCE).setExpirationTime('5m').sign(privateKey);
 
   @Module({
-    controllers: [AdsController, AdsPublicController, CardsController, PublicAnalyticsController, AnalyticsController, PublicSiteController, PollsController, PublicPollsController, InboxController, AiController, NewsController, PublicNewsController, CollabController, InternalController, ReferenceController, ContributorsController, MediaController, TaxonomyController, PublicTaxonomyController, LocalesController, PublicSearchController, TrendingController, PublicTrendingController, SignInController, AccountsController, InvitationsController],
+    controllers: [AdsController, AdsPublicController, CardsController, PublicAnalyticsController, AnalyticsController, PublicSiteController, PollsController, PublicPollsController, InboxController, AiController, NewsController, PublicNewsController, CollabController, InternalController, ReferenceController, ContributorsController, MediaController, TaxonomyController, PublicTaxonomyController, LocalesController, PublicSearchController, TrendingController, PublicTrendingController, SignInController, AccountsController, InvitationsController, OwnPasswordController],
     providers: [
       { provide: INTERNAL_TOKEN, useValue: opts.internalToken === undefined ? TEST_INTERNAL_TOKEN : opts.internalToken },
       { provide: GEMINI_OPTIONS, useValue: opts.gemini ?? { apiKey: null, model: 'test-model' } }, GeminiService,
