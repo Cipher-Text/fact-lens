@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Post, Put, Req } from '@nestjs/common';
 import { adCampaignInputSchema, adInputSchema, adPlacementInputSchema, advertiserInputSchema, type Principal } from '@fact-lens/contracts';
 import type { FastifyRequest } from 'fastify';
 import { CurrentPrincipal, RequireCapability } from '../auth/decorators';
@@ -9,7 +9,7 @@ import { AdsService } from './ads.service';
 @Controller('ads')
 @RequireCapability('ads.manage')
 export class AdsController {
-  constructor(private readonly ads: AdsService) {}
+  constructor(@Inject(AdsService) private readonly ads: AdsService) {}
 
   @Get('advertisers')
   listAdvertisers() {
