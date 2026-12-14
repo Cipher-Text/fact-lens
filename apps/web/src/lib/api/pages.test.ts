@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mostReadSchema, publicNewsListSchema } from "@fact-lens/contracts";
-import { analysisPageFromApi, categoryPageFromApi, topicPageFromApi } from "./pages";
+import { analysisPageFromApi, categoryPageFromApi, latestPageFromApi, topicPageFromApi } from "./pages";
 
 const media = { id: "11111111-1111-4111-8111-111111111111", width: 800, height: 600, alt: "Photo", attribution: null, license: null, urls: { thumb: "/thumb", card: "/card", hero: "/hero" } };
 function item(n: number, format: "news" | "analysis" | "opinion" = "news", image = false) {
@@ -55,6 +55,21 @@ describe("API page adapters", () => {
     expect(page.mostRead.map((story) => story.rank)).toEqual([1, 2]);
   });
 
+  it("takes the heading of a section the newsroom made from the API's filter", async () => {
+    const politics = publicNewsListSchema.parse({
+      filter: { type: "category", name: "Politics", slug: "politics", description: null, image: null },
+      items: [], nextCursor: null,
+    });
+    installFetch({
+      "/public/news/en?category=politics&format=news&limit=50": politics,
+      "/public/news/en?category=politics&format=analysis&limit=5": list([]),
+      "/public/news/en?category=politics&format=opinion&limit=5": list([]),
+      "/public/most-read/en?category=politics&limit=5": mostReadSchema.parse({ window: "24h", items: [] }),
+    });
+    const page = await categoryPageFromApi("politics", "en");
+    expect(page).toMatchObject({ category: "politics", title: "Politics" });
+  });
+
   it("builds analysis counts and resolves a topic's localized tag reference", async () => {
     const analysis = Array.from({ length: 20 }, (_, i) => item(i + 1, "analysis"));
     const tagFilter = { type: "tag" as const, name: "বিশ্ব রাজনীতি", slug: "world-politics" };
@@ -74,5 +89,17 @@ describe("API page adapters", () => {
   it("returns null when the requested localized tag does not exist", async () => {
     installFetch({ "/public/news/en?tag=missing&limit=50": list([], null) });
     await expect(topicPageFromApi("missing", "en")).resolves.toBeNull();
+  });
+
+  it("builds the Latest page from the news of every section, in the API's order, and asks for news only", async () => {
+    const fetch = installFetch({
+      "/public/news/en?format=news&limit=50": list([item(1), item(2), item(3)]),
+      "/public/news/bn-BD?format=news&limit=50": list([item(4)]),
+    });
+    const en = await latestPageFromApi("en");
+    expect(en.lang).toBe("en");
+    expect(en.stories.map((story) => story.id)).toEqual(["story1", "story2", "story3"]);
+    expect((await latestPageFromApi("bn")).stories.map((story) => story.id)).toEqual(["story4"]);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

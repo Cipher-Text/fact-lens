@@ -43,3 +43,13 @@ test('logs refuses a service name it does not know', () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /unknown service: nothing/);
 });
+
+test('the public site is told where the API is, unless mock content is asked for', async () => {
+  const { readFileSync } = await import('node:fs');
+  const script = readFileSync('run.sh', 'utf8');
+  // apps/web does not read the root .env, so run.sh passes these to it; without them the site shows only mock content.
+  assert.match(script, /FACTLENS_API_URL=\$\(env_get FACTLENS_API_URL "http:\/\/localhost:\$\(env_get API_PORT 4000\)"\)/);
+  assert.match(script, /PUBLIC_SITE_URL=/);
+  assert.match(script, /WEB_USE_API true/);
+  assert.match(script, /"\$name" = "web"/);
+});

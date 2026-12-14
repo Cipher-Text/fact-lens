@@ -46,6 +46,7 @@ describe("API homepage and region adapters", () => {
       if (key === "/public/news/en?category=security&format=news&limit=3") return list([]);
       if (key.includes("&format=news&limit=3")) return list([]);
       if (key === "/public/most-read/en?limit=5") return mostReadSchema.parse({ window: "24h", items: [{ ...item(60), rank: 4 }] });
+      if (key === "/public/navigation/en") return [{ key: "geopolitics", name: "Geopolitics", slug: "geopolitics", children: [{ key: "security", name: "Security", slug: "security" }] }];
       if (key === "/public/regions/en") return publicRegionListSchema.parse([region("asia"), region("unknown")]);
       if (key === "/public/news/en?region=asia&excludeFormat=opinion&limit=3") return list([item(70)]);
       return undefined;
@@ -62,12 +63,26 @@ describe("API homepage and region adapters", () => {
     expect(page.regions?.map((block) => block.region)).toEqual(["asia"]);
   });
 
+  it("gives a section the newsroom made its own block, named by the API", async () => {
+    installFetch((key) => {
+      if (key === "/public/navigation/en") return [{ key: "politics", name: "Politics", slug: "politics", children: [] }];
+      if (key === "/public/news/en?category=politics&format=news&limit=3") return list([item(80, { category: "politics" })]);
+      if (key === "/public/most-read/en?limit=5") return mostReadSchema.parse({ window: "24h", items: [] });
+      if (key === "/public/regions/en") return publicRegionListSchema.parse([]);
+      if (key.startsWith("/public/news/en?")) return list([]);
+      return undefined;
+    });
+    const page = await homepageFromApi("en");
+    expect(page.grouped?.categories).toMatchObject([{ category: "politics", name: "Politics" }]);
+  });
+
   it("leaves empty sections out and returns a null hero and most-read list", async () => {
     installFetch((key) => {
       if (key.startsWith("/public/news/en?category=")) return list([]);
       if (key.startsWith("/public/news/en?region=")) return list([]);
       if (key === "/public/news/en?format=news&limit=50" || key === "/public/news/en?format=analysis&limit=3" || key === "/public/news/en?format=opinion&limit=3" || key === "/public/news/en?region=asia&excludeFormat=opinion&limit=4" || key === "/public/news/en?category=geopolitics&excludeFormat=opinion&limit=4") return list([]);
       if (key === "/public/most-read/en?limit=5") return mostReadSchema.parse({ window: "24h", items: [] });
+      if (key === "/public/navigation/en") return [{ key: "geopolitics", name: "Geopolitics", slug: "geopolitics", children: [{ key: "security", name: "Security", slug: "security" }] }];
       if (key === "/public/regions/en") return publicRegionListSchema.parse([region("asia")]);
       return undefined;
     });

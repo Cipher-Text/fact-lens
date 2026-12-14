@@ -25,10 +25,13 @@ const news = publicNewsSchema.parse({
 });
 
 describe("API story adapters", () => {
-  it("maps known categories and drops non-site categories", () => {
+  it("keeps any section the newsroom made, with its name, and drops a story with none", () => {
     expect(siteCategory({ key: "technology" })).toBe("technology");
-    expect(siteCategory({ key: "bangladesh" })).toBeNull();
-    expect(storyFromListItem({ ...listItem, category: { key: "bangladesh", name: "Bangladesh", slug: "bangladesh" } }, "en")).toBeNull();
+    expect(siteCategory({ key: "politics" })).toBe("politics");
+    expect(siteCategory(null)).toBeNull();
+    const made = storyFromListItem({ ...listItem, category: { key: "politics", name: "Politics", slug: "politics" } }, "en");
+    expect(made).toMatchObject({ category: "politics", categoryName: "Politics" });
+    expect(storyFromListItem({ ...listItem, category: null }, "en")).toBeNull();
   });
 
   it("filters regions without changing their order", () => {

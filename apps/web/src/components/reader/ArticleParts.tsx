@@ -28,10 +28,18 @@ import { SectionAnchor } from "./Reading";
 import type { ReaderStrings } from "@/i18n";
 import { formatNumber } from "@/lib/format";
 
-// The domain that Google's preferred-source page should add. Change it to the
-// production domain when there is one.
-const PREFERRED_SOURCE_DOMAIN = "fact-lens-web-ashy.vercel.app";
-export const preferredSourceHref = `https://www.google.com/preferences/source?q=${PREFERRED_SOURCE_DOMAIN}`;
+// The domain that Google's preferred-source page should add: the site's own host (PUBLIC_SITE_URL). The preview
+// host stands in only while no address is configured.
+const PREVIEW_DOMAIN = "fact-lens-web-ashy.vercel.app";
+export function preferredSourceHref(origin: string): string {
+  let domain = PREVIEW_DOMAIN;
+  try {
+    if (origin) domain = new URL(origin).host;
+  } catch {
+    // An address that does not parse keeps the stand-in.
+  }
+  return `https://www.google.com/preferences/source?q=${encodeURIComponent(domain)}`;
+}
 
 export function KeyPoints({
   points,
@@ -164,7 +172,7 @@ export function ArticleBody({
 }
 
 /** The preferred-source prompt below the byline: a shadcn Alert with the Google button. */
-export function PreferredSourceAlert({ t }: { t: ReaderStrings }) {
+export function PreferredSourceAlert({ t, origin = "" }: { t: ReaderStrings; origin?: string }) {
   return (
     // A standing prompt, not an urgent message, so it is a note and not an alert.
     <Alert role="note" className="rd-galert">
@@ -173,7 +181,7 @@ export function PreferredSourceAlert({ t }: { t: ReaderStrings }) {
       <AlertAction>
         <a
           className="rd-galert__btn font-ui text-xs leading-tight font-semibold"
-          href={preferredSourceHref}
+          href={preferredSourceHref(origin)}
           target="_blank"
           rel="noopener noreferrer"
         >

@@ -13,6 +13,7 @@ import { MoreLink } from "@/components/story/MoreLink";
 import { StoryCard } from "@/components/story/StoryCard";
 import { StoryList } from "@/components/story/StoryList";
 import type { FeaturedSection, Lang } from "@/content";
+import { categoryLabel } from "@/lib/category-label";
 import { localizedPath, type Dictionary } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +47,9 @@ export function FeaturedCategorySection({
 }: FeaturedCategorySectionProps) {
   const { source, feature, rail } = section;
   const label =
-    source.kind === "category" ? t.categories[source.id] : t.regions[source.id];
+    source.kind === "category"
+      ? categoryLabel(t.categories, source.id, source.name)
+      : t.regions[source.id];
   const sectionId =
     source.kind === "category"
       ? `category-${source.id}`

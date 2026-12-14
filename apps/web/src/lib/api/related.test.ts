@@ -28,7 +28,7 @@ describe("readNextFromApi", () => {
   it("maps API items and drops items the story adapter cannot map", async () => {
     vi.stubEnv("FACTLENS_API_URL", "http://api.test");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({
-      items: [listItem(), listItem({ id: "00000000-0000-4000-8000-000000000002", shortId: "bad123", category: { key: "unknown", name: "Unknown", slug: "unknown" } })],
+      items: [listItem(), listItem({ id: "00000000-0000-4000-8000-000000000002", shortId: "bad123", category: null })],
     })));
 
     await expect(readNextFromApi("news-story-abc123", "en")).resolves.toEqual([{

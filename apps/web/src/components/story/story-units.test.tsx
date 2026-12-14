@@ -276,7 +276,7 @@ describe("StoryListItem and StoryList (C-25, C-03)", () => {
       "true",
     );
     expect(container.querySelector("p")!.firstElementChild).toHaveTextContent(
-      bn.categories[latest[1].category],
+      (bn.categories as Record<string, string>)[latest[1].category],
     );
     expect(container.querySelector("[data-reading-time]")).toBeNull();
     rerender(<StoryListItem story={withImage} strings={bn} />);
@@ -300,7 +300,7 @@ describe("StoryListItem and StoryList (C-25, C-03)", () => {
       <StoryListItem story={latest[0]} strings={bn} eyebrowMode="format" />,
     );
     expect(latest[0].format).toBe("news");
-    expect(eyebrow()).toHaveTextContent(bn.categories[latest[0].category]);
+    expect(eyebrow()).toHaveTextContent((bn.categories as Record<string, string>)[latest[0].category]);
     expect(within(eyebrow() as HTMLElement).getByRole("link")).toHaveAttribute(
       "href",
       `/category/${latest[0].category}`,

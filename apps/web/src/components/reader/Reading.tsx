@@ -134,7 +134,7 @@ export function ReadingTools({
         <p className="rd-rail__title">{t.share}</p>
         <div className="rd-tools__row">
           <ShareDialog {...share} />
-          <CopyLinkButton path={share.path} t={t} />
+          <CopyLinkButton path={share.path} origin={share.origin} t={t} />
           <SaveButton storyId={storyId} storySlug={storySlug} t={t} />
         </div>
       </div>

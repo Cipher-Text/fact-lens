@@ -1,12 +1,12 @@
 import type { PublicNews, PublicMedia } from "@fact-lens/contracts";
 import { publicNewsListItemSchema } from "@fact-lens/contracts";
-import { categoryIds, regionIds, type CategoryId, type ImageRef, type Lang, type RegionId, type Story } from "@/content/types";
+import { regionIds, type ImageRef, type Lang, type RegionId, type Story } from "@/content/types";
 
 export type PublicNewsListItem = ReturnType<typeof publicNewsListItemSchema.parse>;
 
-export function siteCategory(ref: { key: string } | null): CategoryId | null {
-  if (ref === null) return null;
-  return (categoryIds as readonly string[]).includes(ref.key) ? (ref.key as CategoryId) : null;
+/** Any section the newsroom has made is shown; the API decides which exist (ADR-084). */
+export function siteCategory(ref: { key: string } | null): string | null {
+  return ref === null ? null : ref.key;
 }
 
 export function siteRegions(refs: Array<{ key: string }>): RegionId[] {
@@ -33,6 +33,7 @@ export function storyFromListItem(item: PublicNewsListItem, lang: Lang): Story |
     slug: item.slug,
     format: item.format,
     category,
+    ...(item.category === null ? {} : { categoryName: item.category.name }),
     regions: [],
     title: item.title,
     ...(item.dek === null ? {} : { summary: item.dek }),
@@ -52,6 +53,7 @@ export function storyFromNews(item: PublicNews, lang: Lang): Story | null {
     slug: item.slug,
     format: item.format,
     category,
+    ...(item.category === null ? {} : { categoryName: item.category.name }),
     regions: siteRegions(item.regions),
     title: item.title,
     ...(item.dek === null ? {} : { summary: item.dek }),

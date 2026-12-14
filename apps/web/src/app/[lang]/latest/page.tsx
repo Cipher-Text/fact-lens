@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 
 import { LatestPageView } from "@/components/latest/LatestPageView";
 import { getLatestPage } from "@/content";
+import { apiBase } from "@/lib/api/client";
+import { latestPageFromApi } from "@/lib/api/pages";
 import { getDictionary, isLang, localizedPath } from "@/i18n";
 
 // The news hub (spacing-layout-system.md 7C.2 Paths, News hub row). Built at build time for bn and en: the
@@ -29,5 +31,7 @@ export default async function LatestRoute({
 }: PageProps<"/[lang]/latest">) {
   const { lang } = await params;
   if (!isLang(lang)) notFound();
-  return <LatestPageView page={getLatestPage(lang)} />;
+  // With the API set up, the news hub lists what the newsroom published; without it, the mock list (as the other pages do).
+  const page = apiBase() ? await latestPageFromApi(lang) : getLatestPage(lang);
+  return <LatestPageView page={page} />;
 }

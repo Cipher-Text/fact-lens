@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { Story } from "@/content";
+import { categoryLabel } from "@/lib/category-label";
 import type { Dictionary } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +40,7 @@ export function Eyebrow({
 }: EyebrowProps) {
   const categoryLink = (
     <Link href={categoryHref(story.lang, story.category)} className={linkClass}>
-      {strings.categories[story.category]}
+      {categoryLabel(strings.categories, story.category, story.categoryName)}
     </Link>
   );
 

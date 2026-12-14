@@ -13,6 +13,7 @@ import { StoryTime } from "@/components/story/StoryTime";
 
 import type { Article, ReadNextItem } from "@/content";
 import { formatNumber } from "@/lib/format";
+import { siteOrigin } from "@/lib/site-url";
 import { getDictionary, localizedPath, type Lang } from "@/i18n";
 
 import {
@@ -46,7 +47,7 @@ export function ReaderPage({ lang, article, readNext }: Props) {
   const switchFallback = articleLangsOf(story.slug).includes(otherLang(lang))
     ? undefined
     : `/category/${story.category}`;
-  const share = { path, title: story.title, summary: article.summary, t };
+  const share = { path, origin: siteOrigin() ?? "", title: story.title, summary: article.summary, t };
   const toc = article.body.flatMap((block) =>
     block.type === "h2" ? [{ id: block.id, text: block.text }] : [],
   );
@@ -162,7 +163,7 @@ export function ReaderPage({ lang, article, readNext }: Props) {
               </div>
 
               <div className="rd-actions">
-                <PreferredSourceAlert t={t} />
+                <PreferredSourceAlert t={t} origin={share.origin} />
               </div>
             </div>
           </div>

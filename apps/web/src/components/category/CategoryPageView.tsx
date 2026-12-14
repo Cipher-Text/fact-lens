@@ -6,6 +6,7 @@ import { MostReadSection } from "@/components/home/most-read/MostReadSection";
 import { PageTitle } from "@/components/layout/PageTitle";
 import { MoreStoriesSection } from "@/components/more-stories/MoreStoriesSection";
 import type { CategoryPage } from "@/content";
+import { categoryLabel } from "@/lib/category-label";
 import { getDictionary } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export function CategoryPageView({ page }: Props) {
             sits in the band, above the title (DR-401): it reads the URL in the browser; the
             page stays static. */}
         <PageTitle
-          title={t.categories[category]}
+          title={categoryLabel(t.categories, category, page.title)}
           note={
             <MissingTranslationNote lang={lang} text={t.language.onlyInOther} />
           }

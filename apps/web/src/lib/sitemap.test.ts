@@ -10,6 +10,10 @@ const response = (items: unknown[], nextCursor: string | null = null) => ({
   ok: true, status: 200, json: async () => ({ filter: null, items, nextCursor }),
 }) as Response;
 
+const nav = (keys: string[]) => ({
+  ok: true, status: 200, json: async () => keys.map((key) => ({ key, name: key, slug: key, children: [] })),
+}) as Response;
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -19,6 +23,8 @@ describe("sitemapEntries", () => {
   it("includes static pages in both languages and adds stories through pagination", async () => {
     vi.stubEnv("FACTLENS_API_URL", "https://api.example");
     const fetchMock = vi.fn()
+      .mockResolvedValueOnce(nav(["politics"]))
+      .mockResolvedValueOnce(nav(["politics"]))
       .mockResolvedValueOnce(response([item("first", "abc123")], "next"))
       .mockResolvedValueOnce(response([item("second", "def456")]))
       .mockResolvedValueOnce(response([]))
@@ -29,13 +35,16 @@ describe("sitemapEntries", () => {
     const urls = entries.map((entry) => entry.url);
     expect(urls).toContain("https://example.org/");
     expect(urls).toContain("https://example.org/en");
-    expect(urls).toContain("https://example.org/category/geopolitics");
+    // Sections come from the API, so one the newsroom made is listed and a mock-only one is not.
+    expect(urls).toContain("https://example.org/category/politics");
+    expect(urls).toContain("https://example.org/en/category/politics");
+    expect(urls).not.toContain("https://example.org/category/history");
     expect(urls).toContain("https://example.org/en/regions/china");
     expect(urls).toContain("https://example.org/story/first-abc123");
     expect(urls).toContain("https://example.org/story/second-def456");
     expect(entries.find((entry) => entry.url.endsWith("first-abc123"))?.lastModified).toEqual(new Date(item("first", "abc123").publishedAt));
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(String(fetchMock.mock.calls[1]![0])).toContain("cursor=next");
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(String(fetchMock.mock.calls[3]![0])).toContain("cursor=next");
     expect(urls.every((url) => url.startsWith("https://example.org"))).toBe(true);
   });
 
@@ -46,5 +55,6 @@ describe("sitemapEntries", () => {
     expect(entries.length).toBeGreaterThan(0);
     expect(entries.every((entry) => entry.url.startsWith("https://example.org"))).toBe(true);
     expect(entries.some((entry) => entry.url.includes("/story/"))).toBe(false);
+    expect(entries.some((entry) => entry.url.endsWith("/category/history"))).toBe(true);
   });
 });

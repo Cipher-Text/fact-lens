@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { Story } from "@/content";
+import { categoryLabel } from "@/lib/category-label";
 import type { Dictionary } from "@/i18n";
 
 import { Eyebrow, type EyebrowMode } from "./Eyebrow";
@@ -38,7 +39,7 @@ export function StoryListItem({
   });
   if (meta === "category-time") {
     items.unshift(
-      <span key="category">{strings.categories[story.category]}</span>,
+      <span key="category">{categoryLabel(strings.categories, story.category, story.categoryName)}</span>,
     );
   }
   return (

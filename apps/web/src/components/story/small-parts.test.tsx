@@ -93,7 +93,7 @@ describe("Eyebrow (C-08)", () => {
   it("links the story's category with hover and pressed colors", () => {
     render(<Eyebrow story={top} strings={en} className="mb-2" />);
     const link = screen.getByRole("link", {
-      name: en.categories[top.category],
+      name: (en.categories as Record<string, string>)[top.category],
     });
     expect(link).toHaveAttribute("href", `/en/category/${top.category}`);
     expect(link).toHaveClass(
@@ -158,7 +158,7 @@ describe("Eyebrow (C-08)", () => {
         `/category/${story.category}`,
       ]);
       expect(links[0]).toHaveAccessibleName(bn.analysisOpinion[format]);
-      expect(links[1]).toHaveAccessibleName(bn.categories[story.category]);
+      expect(links[1]).toHaveAccessibleName((bn.categories as Record<string, string>)[story.category]);
       const separator = container.querySelector("[data-eyebrow-separator]")!;
       // CPT-10 drawn square in the Eyebrow color (DR-435), not a glyph.
       expect(separator).toBeEmptyDOMElement();
@@ -184,7 +184,7 @@ describe("Eyebrow (C-08)", () => {
     const story = getStory("joint-border-patrol-rules", "en");
     render(<Eyebrow story={story} strings={en} />);
     expect(screen.getByRole("link")).toHaveAccessibleName(
-      en.categories[story.category],
+      (en.categories as Record<string, string>)[story.category],
     );
   });
 });

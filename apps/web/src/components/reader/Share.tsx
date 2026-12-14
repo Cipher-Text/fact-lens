@@ -16,16 +16,17 @@ import { NetworkIcon, type Network } from "./icons";
 import type { ReaderStrings } from "@/i18n";
 import { copyText, writeClipboard } from "./Toaster";
 
-// The public site, for the server render. In the browser the links use the page origin.
-const SITE_ORIGIN = "https://fact-lens-web-ashy.vercel.app";
-
 const noop = () => () => {};
 
-function useOrigin(): string {
+/**
+ * The address links are made from. In the browser it is the page's own origin. For the server render the page passes
+ * the site's configured address (PUBLIC_SITE_URL); with none, the link is the bare path until the browser takes over.
+ */
+function useOrigin(serverOrigin: string): string {
   return useSyncExternalStore(
     noop,
     () => window.location.origin,
-    () => SITE_ORIGIN,
+    () => serverOrigin,
   );
 }
 
@@ -39,6 +40,8 @@ function useCanShare(): boolean {
 
 export type ShareProps = {
   path: string;
+  /** The site's own address for the server render, from the page (siteOrigin()). */
+  origin?: string;
   title: string;
   summary: string;
   t: ReaderStrings;
@@ -71,12 +74,14 @@ function mailto(url: string, title: string, summary: string) {
 /** An icon button that copies the story link, for the left panel. */
 export function CopyLinkButton({
   path,
+  origin = "",
   t,
 }: {
   path: string;
+  origin?: string;
   t: ReaderStrings;
 }) {
-  const url = useOrigin() + path;
+  const url = useOrigin(origin) + path;
   return (
     <button
       type="button"
@@ -95,8 +100,8 @@ export function CopyLinkButton({
  * article) is this icon button; it opens a shadcn Dialog with every share option and the
  * link.
  */
-export function ShareDialog({ path, title, summary, t }: ShareProps) {
-  const url = useOrigin() + path;
+export function ShareDialog({ path, origin = "", title, summary, t }: ShareProps) {
+  const url = useOrigin(origin) + path;
   const canShare = useCanShare();
   const links = targets(url, title);
   const [result, setResult] = useState<"copied" | "failed" | null>(null);

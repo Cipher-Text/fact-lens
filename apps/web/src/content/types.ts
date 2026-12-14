@@ -53,7 +53,10 @@ export interface Story {
   lang: Lang;
   slug: string;
   format: Format;
-  category: CategoryId;
+  /** The section key. Any section the newsroom creates, so not limited to `categoryIds`. */
+  category: string;
+  /** The section's name in this language, from the API. Absent on mock stories: the dictionary names those. */
+  categoryName?: string;
   regions: RegionId[]; // what the story is about, one or more (DR-411)
   title: string;
   summary?: string;
@@ -73,7 +76,7 @@ export interface HeroContent {
 
 /** What a P-2 section features: a category or a region (DR-412). */
 export type FeaturedSource =
-  { kind: "category"; id: CategoryId } | { kind: "region"; id: RegionId };
+  { kind: "category"; id: string; name?: string } | { kind: "region"; id: RegionId };
 
 /** P-2: the feature story in the wrapper (StoryCard side), three text stories in the rail (DR-451). */
 export interface FeaturedSection {
@@ -84,7 +87,8 @@ export interface FeaturedSection {
 
 /** P-3: one block of a grouped category. */
 export interface CategoryBlock {
-  category: CategoryId;
+  category: string;
+  name?: string;
   stories: Story[];
 }
 
@@ -140,7 +144,9 @@ export type HomepageVariant = "full" | "sparse";
  */
 export interface CategoryPage {
   lang: Lang;
-  category: CategoryId;
+  category: string;
+  /** The section's heading from the API. Absent for mock pages. */
+  title?: string;
   cover: Story | null; // the cover story: the newest news story with an image
   latest: Story[]; // the next 5 newest news stories, for the rail
   cards: Story[]; // 3 news stories with an image, one per row

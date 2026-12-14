@@ -1,5 +1,5 @@
 import { mostReadSchema, publicNewsListSchema } from "@fact-lens/contracts";
-import type { AnalysisPage, CategoryId, CategoryPage, Lang, Story, TopicPage } from "@/content/types";
+import type { AnalysisPage, CategoryPage, LatestPage, Lang, Story, TopicPage } from "@/content/types";
 import { storyFromListItem } from "./adapters";
 import { apiGet, apiLocale } from "./client";
 
@@ -11,14 +11,18 @@ async function newsList(path: string, lang: Lang): Promise<Story[]> {
   });
 }
 
-export async function categoryPageFromApi(category: CategoryId, lang: Lang): Promise<CategoryPage> {
+export async function categoryPageFromApi(category: string, lang: Lang): Promise<CategoryPage> {
   const key = encodeURIComponent(category);
-  const [news, analysis, opinion, mostRead] = await Promise.all([
-    newsList(`/public/news/${apiLocale(lang)}?category=${key}&format=news&limit=50`, lang),
+  const [newsResult, analysis, opinion, mostRead] = await Promise.all([
+    apiGet(`/public/news/${apiLocale(lang)}?category=${key}&format=news&limit=50`, publicNewsListSchema),
     newsList(`/public/news/${apiLocale(lang)}?category=${key}&format=analysis&limit=5`, lang),
     newsList(`/public/news/${apiLocale(lang)}?category=${key}&format=opinion&limit=5`, lang),
     apiGet(`/public/most-read/${apiLocale(lang)}?category=${key}&limit=5`, mostReadSchema),
   ]);
+  const news = newsResult.items.flatMap((item) => {
+    const story = storyFromListItem(item, lang);
+    return story ? [story] : [];
+  });
   const all = [...news, ...analysis].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
   const newsOnly = all.filter((story) => story.format === "news");
   const cover = newsOnly.find((story) => story.image) ?? null;
@@ -30,13 +34,18 @@ export async function categoryPageFromApi(category: CategoryId, lang: Lang): Pro
     .filter((story) => story.format !== "opinion" && !shown.has(story))
     .slice(0, 10);
   return {
-    lang, category, cover, latest, cards, analysis, opinion,
+    lang, category, ...(newsResult.filter?.name ? { title: newsResult.filter.name } : {}), cover, latest, cards, analysis, opinion,
     mostRead: mostRead.items.flatMap((item) => {
       const story = storyFromListItem(item, lang);
       return story ? [{ ...story, rank: item.rank }] : [];
     }),
     more,
   };
+}
+
+/** The news hub: news of every section, newest first (the API orders the list that way). */
+export async function latestPageFromApi(lang: Lang): Promise<LatestPage> {
+  return { lang, stories: await newsList(`/public/news/${apiLocale(lang)}?format=news&limit=50`, lang) };
 }
 
 export async function analysisPageFromApi(lang: Lang): Promise<AnalysisPage> {

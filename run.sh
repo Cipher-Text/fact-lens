@@ -109,8 +109,14 @@ start_service() {
     die "port $port is already in use, so the $(svc_label "$name") cannot start. Stop what is using it (./run.sh stop if it is a previous run)."
   fi
   : > "$(log_file "$name")"
+  # The public site does not read the root .env, so it is told where the API is here. Without this the site shows mock
+  # content and nothing made in the newsroom reaches it. WEB_USE_API=false keeps the mock site on purpose.
+  local web_env=()
+  if [ "$name" = "web" ] && [ "$(env_get WEB_USE_API true)" != "false" ]; then
+    web_env=(env "FACTLENS_API_URL=$(env_get FACTLENS_API_URL "http://localhost:$(env_get API_PORT 4000)")" "PUBLIC_SITE_URL=$(env_get PUBLIC_SITE_URL "http://localhost:$port")")
+  fi
   set -m   # job control only for the fork, so this service becomes its own process group
-  nohup pnpm "$(svc_script "$name")" >> "$(log_file "$name")" 2>&1 &
+  nohup ${web_env[@]+"${web_env[@]}"} pnpm "$(svc_script "$name")" >> "$(log_file "$name")" 2>&1 &
   echo $! > "$(pid_file "$name")"
   set +m   # and so bash does not print "Terminated" notices later
   printf '  … starting %s on port %s' "$(svc_label "$name")" "$port"
@@ -219,7 +225,7 @@ cmd_start() {
   else
     echo "  Newsroom   $(env_get NEWSROOM_BASE_URL http://localhost:3100)   (sign in with an account; the README shows how to create the first administrator)"
   fi
-  echo "  Public web http://localhost:3000"
+  if [ "$(env_get WEB_USE_API true)" = "false" ]; then echo "  Public web http://localhost:3000   (mock content: WEB_USE_API=false)"; else echo "  Public web http://localhost:3000   (reads the API at $(env_get FACTLENS_API_URL "http://localhost:$(env_get API_PORT 4000)"))"; fi
   echo "  API        http://localhost:$(svc_port api)/health/ready"
   echo "  Worker     http://localhost:$(svc_port worker)/health"
   echo "  Logs       ./run.sh logs [idp|api|worker|newsroom|web]"

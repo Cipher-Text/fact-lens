@@ -7,6 +7,7 @@ import { Shell } from "@/components/layout/Shell";
 import { WithRail } from "@/components/layout/WithRail";
 import { Wrapper } from "@/components/layout/Wrapper";
 import type { CategoryBlock as CategoryBlockData, Lang, Poll } from "@/content";
+import { categoryLabel } from "@/lib/category-label";
 import { localizedPath, type Dictionary } from "@/i18n";
 
 import { CategoryBlock } from "./CategoryBlock";
@@ -83,7 +84,7 @@ export function GroupedCategoriesSection({
                   <CategoryBlock
                     key={block.category}
                     name={block.category}
-                    heading={t.categories[block.category]}
+                    heading={categoryLabel(t.categories, block.category, block.name)}
                     href={localizedPath(lang, `/category/${block.category}`)}
                     stories={block.stories}
                     t={t}

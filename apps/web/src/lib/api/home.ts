@@ -1,8 +1,9 @@
 import { mostReadSchema, publicNewsListSchema, publicRegionListSchema } from "@fact-lens/contracts";
 import { getPoll } from "@/content";
-import { categoryIds, regionIds, type AnalysisOpinionSection, type CategoryBlock, type FeaturedSection, type Homepage, type Lang, type RegionBlock, type RegionId, type RegionPage, type RegionsPage, type Story } from "@/content/types";
+import { regionIds, type AnalysisOpinionSection, type CategoryBlock, type FeaturedSection, type Homepage, type Lang, type RegionBlock, type RegionId, type RegionPage, type RegionsPage, type Story } from "@/content/types";
 import { storyFromListItem } from "./adapters";
 import { apiGet, apiLocale } from "./client";
+import { sectionsFromApi } from "./sections";
 
 async function newsList(path: string, lang: Lang, region?: RegionId): Promise<Story[]> {
   const result = await apiGet(path, publicNewsListSchema);
@@ -22,13 +23,14 @@ function nonEmpty<T>(items: T[]): T[] | null {
 
 export async function homepageFromApi(lang: Lang): Promise<Homepage> {
   const query = (params: string) => `/public/news/${apiLocale(lang)}?${params}`;
+  const sections = await sectionsFromApi(lang);
   const [news, analysis, opinion, southAsia, geopolitics, categories, mostRead, regions] = await Promise.all([
     newsList(query("format=news&limit=50"), lang),
     newsList(query("format=analysis&limit=3"), lang),
     newsList(query("format=opinion&limit=3"), lang),
     newsList(query("region=asia&excludeFormat=opinion&limit=4"), lang, "asia"),
     newsList(query("category=geopolitics&excludeFormat=opinion&limit=4"), lang),
-    Promise.all(categoryIds.map(async (category) => ({ category, stories: await newsList(query(`category=${category}&format=news&limit=3`), lang) }))),
+    Promise.all(sections.map(async ({ key, name }) => ({ category: key, name, stories: await newsList(query(`category=${encodeURIComponent(key)}&format=news&limit=3`), lang) }))),
     apiGet(`/public/most-read/${apiLocale(lang)}?limit=5`, mostReadSchema),
     apiGet(`/public/regions/${apiLocale(lang)}`, publicRegionListSchema),
   ]);
@@ -51,7 +53,7 @@ export async function homepageFromApi(lang: Lang): Promise<Homepage> {
     analysisOpinion,
     featured: {
       southAsia: featured({ kind: "region", id: "asia" }, southAsia),
-      geopolitics: featured({ kind: "category", id: "geopolitics" }, geopolitics),
+      geopolitics: featured({ kind: "category", id: "geopolitics", ...(sections.find(({ key }) => key === "geopolitics") ? { name: sections.find(({ key }) => key === "geopolitics")?.name } : {}) }, geopolitics),
     },
     grouped: categoryBlocks.length ? { categories: categoryBlocks, poll: getPoll(lang) } : null,
     mostRead: nonEmpty(mostReadStories),
