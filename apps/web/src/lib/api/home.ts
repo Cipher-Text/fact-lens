@@ -1,16 +1,31 @@
 import { mostReadSchema, publicNewsListSchema, publicRegionListSchema } from "@fact-lens/contracts";
-import { getPoll } from "@/content";
-import { regionIds, type AnalysisOpinionSection, type CategoryBlock, type FeaturedSection, type Homepage, type Lang, type RegionBlock, type RegionId, type RegionPage, type RegionsPage, type Story } from "@/content/types";
+import type { AnalysisOpinionSection, CategoryBlock, FeaturedSection, Homepage, Lang, RegionBlock, RegionPage, RegionsPage, Story } from "@/content/types";
 import { storyFromListItem } from "./adapters";
 import { apiGet, apiLocale } from "./client";
 import { sectionsFromApi } from "./sections";
 
-async function newsList(path: string, lang: Lang, region?: RegionId): Promise<Story[]> {
+async function newsList(path: string, lang: Lang, region?: string): Promise<Story[]> {
   const result = await apiGet(path, publicNewsListSchema);
   return result.items.flatMap((item) => {
     const story = storyFromListItem(item, lang);
     return story ? [{ ...story, ...(region ? { regions: [region] } : {}) }] : [];
   });
+}
+
+/** One block for every region the API has that has news, in the API's order (ADR-084). */
+async function blocksOf(regions: Array<{ key: string; name: string }>, lang: Lang, limit: number): Promise<RegionBlock[]> {
+  const blocks = await Promise.all(regions.map(async ({ key, name }): Promise<RegionBlock> => ({
+    region: key,
+    name,
+    stories: await newsList(`/public/news/${apiLocale(lang)}?region=${encodeURIComponent(key)}&excludeFormat=opinion&limit=${limit}`, lang, key),
+  })));
+  return blocks.filter((block) => block.stories.length > 0);
+}
+
+/** `{ name }` of the entry with this key, or nothing, so a missing one keeps the dictionary label. */
+function nameOf(list: Array<{ key: string; name: string }>, key: string): { name?: string } {
+  const found = list.find((entry) => entry.key === key);
+  return found ? { name: found.name } : {};
 }
 
 function featured(source: FeaturedSection["source"], stories: Story[]): FeaturedSection | null {
@@ -40,11 +55,7 @@ export async function homepageFromApi(lang: Lang): Promise<Homepage> {
     const story = storyFromListItem(item, lang);
     return story ? [{ ...story, rank: item.rank }] : [];
   });
-  const availableRegions = regions.map(({ key }) => key).filter((key): key is RegionId => (regionIds as readonly string[]).includes(key));
-  const regionBlocks = (await Promise.all(availableRegions.map(async (region): Promise<RegionBlock> => ({
-    region,
-    stories: await newsList(query(`region=${encodeURIComponent(region)}&excludeFormat=opinion&limit=3`), lang, region),
-  })))).filter((block) => block.stories.length > 0);
+  const regionBlocks = await blocksOf(regions, lang, 3);
   const categoryBlocks: CategoryBlock[] = categories.filter((block) => block.stories.length > 0);
   const analysisOpinion: AnalysisOpinionSection | null = analysis.length || opinion.length ? { analysis, opinion } : null;
   return {
@@ -52,10 +63,10 @@ export async function homepageFromApi(lang: Lang): Promise<Homepage> {
     hero: heroStories.length ? { lead: heroStories[0], top: heroStories.slice(1, 3), latest: heroStories.slice(3, 8) } : null,
     analysisOpinion,
     featured: {
-      southAsia: featured({ kind: "region", id: "asia" }, southAsia),
-      geopolitics: featured({ kind: "category", id: "geopolitics", ...(sections.find(({ key }) => key === "geopolitics") ? { name: sections.find(({ key }) => key === "geopolitics")?.name } : {}) }, geopolitics),
+      southAsia: featured({ kind: "region", id: "asia", ...nameOf(regions, "asia") }, southAsia),
+      geopolitics: featured({ kind: "category", id: "geopolitics", ...nameOf(sections, "geopolitics") }, geopolitics),
     },
-    grouped: categoryBlocks.length ? { categories: categoryBlocks, poll: getPoll(lang) } : null,
+    grouped: categoryBlocks.length ? { categories: categoryBlocks, poll: null } : null,
     mostRead: nonEmpty(mostReadStories),
     regions: nonEmpty(regionBlocks),
   };
@@ -68,17 +79,14 @@ export async function regionsPageFromApi(lang: Lang): Promise<RegionsPage> {
   ]);
   const cover = all.find((story) => story.image !== undefined) ?? null;
   const latest = all.filter((story) => story !== cover).slice(0, 5);
-  const availableRegions = regions.map(({ key }) => key).filter((key): key is RegionId => (regionIds as readonly string[]).includes(key));
-  const blocks = (await Promise.all(availableRegions.map(async (region): Promise<RegionBlock> => ({
-    region,
-    stories: await newsList(`/public/news/${apiLocale(lang)}?region=${encodeURIComponent(region)}&excludeFormat=opinion&limit=3`, lang, region),
-  })))).filter((block) => block.stories.length > 0);
+  const blocks = await blocksOf(regions, lang, 3);
   return { lang, cover, latest, regions: blocks };
 }
 
 export async function regionPageFromApi(lang: Lang, slug: string): Promise<RegionPage | undefined> {
-  if (!(regionIds as readonly string[]).includes(slug)) return undefined;
-  const region = slug as RegionId;
-  const stories = await newsList(`/public/news/${apiLocale(lang)}?region=${encodeURIComponent(region)}&excludeFormat=opinion&limit=20`, lang, region);
-  return { lang, region, stories: stories.slice(0, 10) };
+  const regions = await apiGet(`/public/regions/${apiLocale(lang)}`, publicRegionListSchema);
+  const found = regions.find(({ key }) => key === slug);
+  if (!found) return undefined;
+  const stories = await newsList(`/public/news/${apiLocale(lang)}?region=${encodeURIComponent(found.key)}&excludeFormat=opinion&limit=20`, lang, found.key);
+  return { lang, region: found.key, name: found.name, stories: stories.slice(0, 10) };
 }

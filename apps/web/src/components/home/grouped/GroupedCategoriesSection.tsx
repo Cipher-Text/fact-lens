@@ -23,7 +23,7 @@ export const MAX_INSETS = 3;
 type GroupedCategoriesSectionProps = {
   lang: Lang;
   categories: CategoryBlockData[];
-  poll: Poll;
+  poll: Poll | null;
   t: Dictionary;
   className?: string;
 };
@@ -98,7 +98,7 @@ export function GroupedCategoriesSection({
           data-grouped-rail
           className="flex flex-col gap-y-(--space-module)"
         >
-          <DailyPoll poll={poll} strings={t.poll} />
+          {poll ? <DailyPoll poll={poll} strings={t.poll} /> : null}
           <AdSlot variant="rail" lang={lang} strings={t.ads} />
         </Rail>
       </WithRail>

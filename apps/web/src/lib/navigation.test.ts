@@ -52,17 +52,17 @@ describe("getApiNavItems", () => {
     expect(items[2]!.children).toBeUndefined();
   });
 
-  it("links to the homepage sections by hash on the homepage", () => {
+  it("links every menu to its category page, in the page's language", () => {
     const items = getApiNavItems(menu, en, "en", "/");
-    expect(items[1]!.href).toBe("#category-world");
-    expect(items[1]!.children?.[0]!.href).toBe("#category-asia");
+    expect(items[1]!.href).toBe("/en/category/world");
+    expect(items[1]!.children?.[0]!.href).toBe("/en/category/asia");
+    expect(getApiNavItems(menu, { ...en }, "bn", "/")[2]!.href).toBe("/category/local");
   });
 
-  it("links back to the homepage sections from other pages", () => {
-    const items = getApiNavItems(menu, en, "en", "/story/river-data-framework");
+  it("marks the open category page as current, on any page", () => {
+    const items = getApiNavItems(menu, en, "en", "/category/asia");
     expect(items[0]!.current).toBe(false);
-    expect(items[1]!.href).toBe("/en#category-world");
-    expect(items[1]!.children?.[0]!.href).toBe("/en#category-asia");
-    expect(items[2]!.href).toBe("/en#category-local");
+    expect(items[1]!.current).toBe(false);
+    expect(items[1]!.children?.[0]!.current).toBe(true);
   });
 });

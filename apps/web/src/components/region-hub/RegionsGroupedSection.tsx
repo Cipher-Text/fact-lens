@@ -8,6 +8,7 @@ import { WithRail } from "@/components/layout/WithRail";
 import { Wrapper } from "@/components/layout/Wrapper";
 import type { Lang, RegionBlock } from "@/content";
 import { localizedPath, type Dictionary } from "@/i18n";
+import { categoryLabel } from "@/lib/category-label";
 
 type Props = {
   lang: Lang;
@@ -69,7 +70,7 @@ export function RegionsGroupedSection({ lang, regions, t, className }: Props) {
                 <CategoryBlock
                   key={block.region}
                   name={`region-${block.region}`}
-                  heading={t.regions[block.region]}
+                  heading={categoryLabel(t.regions, block.region, block.name)}
                   href={localizedPath(lang, `/regions/${block.region}`)}
                   stories={block.stories}
                   eyebrowMode="format"

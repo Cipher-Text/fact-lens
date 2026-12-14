@@ -288,9 +288,9 @@ describe("getHomepage full", () => {
           for (const s of block.stories)
             expect(s.category).toBe(block.category);
         }
-        expect(grouped.poll.lang).toBe(lang);
-        expect(grouped.poll.options.length).toBeGreaterThanOrEqual(2);
-        expect(grouped.poll.options.length).toBeLessThanOrEqual(4);
+        expect(grouped.poll!.lang).toBe(lang);
+        expect(grouped.poll!.options.length).toBeGreaterThanOrEqual(2);
+        expect(grouped.poll!.options.length).toBeLessThanOrEqual(4);
       });
 
       it("has 5 most-read items (DR-51)", () => {

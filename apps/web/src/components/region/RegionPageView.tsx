@@ -6,6 +6,7 @@ import { PageTitle } from "@/components/layout/PageTitle";
 import { MoreStoriesSection } from "@/components/more-stories/MoreStoriesSection";
 import type { RegionPage } from "@/content";
 import { getDictionary } from "@/i18n";
+import { categoryLabel } from "@/lib/category-label";
 
 type Props = {
   page: RegionPage;
@@ -36,7 +37,7 @@ export function RegionPageView({ page }: Props) {
             (tajmin, 5 Nov 2026). */}
         <PageTitle
           id="region-title"
-          title={t.regions[region]}
+          title={categoryLabel(t.regions, region, page.name)}
           className="mb-(--space-module)"
         />
         {/* The list of the Latest page, reused: the h1 names it; 10 first, then 10 per press.

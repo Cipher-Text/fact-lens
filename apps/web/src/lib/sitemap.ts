@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { publicNewsListSchema } from "@fact-lens/contracts";
+import { publicNewsListSchema, publicRegionListSchema } from "@fact-lens/contracts";
 import { categoryIds, regionIds } from "@/content/types";
 import { langs, localizedPath } from "@/i18n/config";
 import { apiGet, apiLocale } from "@/lib/api/client";
@@ -8,9 +8,11 @@ import { sectionsFromApi } from "@/lib/api/sections";
 export async function sitemapEntries(origin: string): Promise<MetadataRoute.Sitemap> {
   // Every section the API has, or the mock list while it is unreachable.
   const sections: Partial<Record<(typeof langs)[number], string[]>> = {};
+  const regions: Partial<Record<(typeof langs)[number], string[]>> = {};
   for (const lang of langs) {
     try {
       sections[lang] = (await sectionsFromApi(lang)).map(({ key }) => key);
+      regions[lang] = (await apiGet(`/public/regions/${apiLocale(lang)}`, publicRegionListSchema)).map(({ key }) => key);
     } catch {
       // Keep the static sitemap useful while the public API is unavailable.
     }
@@ -21,7 +23,7 @@ export async function sitemapEntries(origin: string): Promise<MetadataRoute.Site
     localizedPath(lang, "/regions"),
     localizedPath(lang, "/latest"),
     ...(sections[lang] ?? categoryIds).map((id) => localizedPath(lang, `/category/${id}`)),
-    ...regionIds.map((id) => localizedPath(lang, `/regions/${id}`)),
+    ...(regions[lang] ?? regionIds).map((id) => localizedPath(lang, `/regions/${id}`)),
   ]);
   const entries: MetadataRoute.Sitemap = paths.map((path) => ({ url: `${origin}${path}` }));
 

@@ -14,6 +14,10 @@ const nav = (keys: string[]) => ({
   ok: true, status: 200, json: async () => keys.map((key) => ({ key, name: key, slug: key, children: [] })),
 }) as Response;
 
+const regions = (keys: string[]) => ({
+  ok: true, status: 200, json: async () => keys.map((key) => ({ key, name: key, slug: key, description: null })),
+}) as Response;
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -24,7 +28,9 @@ describe("sitemapEntries", () => {
     vi.stubEnv("FACTLENS_API_URL", "https://api.example");
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(nav(["politics"]))
+      .mockResolvedValueOnce(regions(["china", "pacific"]))
       .mockResolvedValueOnce(nav(["politics"]))
+      .mockResolvedValueOnce(regions(["china", "pacific"]))
       .mockResolvedValueOnce(response([item("first", "abc123")], "next"))
       .mockResolvedValueOnce(response([item("second", "def456")]))
       .mockResolvedValueOnce(response([]))
@@ -40,11 +46,14 @@ describe("sitemapEntries", () => {
     expect(urls).toContain("https://example.org/en/category/politics");
     expect(urls).not.toContain("https://example.org/category/history");
     expect(urls).toContain("https://example.org/en/regions/china");
+    // Regions come from the API too: one the newsroom made is listed, a mock-only one is not.
+    expect(urls).toContain("https://example.org/en/regions/pacific");
+    expect(urls).not.toContain("https://example.org/en/regions/europe");
     expect(urls).toContain("https://example.org/story/first-abc123");
     expect(urls).toContain("https://example.org/story/second-def456");
     expect(entries.find((entry) => entry.url.endsWith("first-abc123"))?.lastModified).toEqual(new Date(item("first", "abc123").publishedAt));
-    expect(fetchMock).toHaveBeenCalledTimes(5);
-    expect(String(fetchMock.mock.calls[3]![0])).toContain("cursor=next");
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+    expect(String(fetchMock.mock.calls[5]![0])).toContain("cursor=next");
     expect(urls.every((url) => url.startsWith("https://example.org"))).toBe(true);
   });
 

@@ -7,6 +7,7 @@ import type { Lang, RegionBlock } from "@/content";
 import { localizedPath, type Dictionary } from "@/i18n";
 
 import { RegionSlider } from "./RegionSlider";
+import { categoryLabel } from "@/lib/category-label";
 
 type RegionsSectionProps = {
   lang: Lang;
@@ -54,11 +55,11 @@ export function RegionsSection({
       <RegionSlider
         title={t.regionsSection.title}
         strings={t.regionSlider}
-        regions={regions.map(({ region, stories }) => {
+        regions={regions.map(({ region, name, stories }) => {
           const [lead, ...rest] = stories.slice(0, STORIES_PER_REGION);
           return {
             id: region,
-            label: t.regions[region],
+            label: categoryLabel(t.regions, region, name),
             content: (
               <ul className={listInk.titleMeta}>
                 <li className={dividerItem}>

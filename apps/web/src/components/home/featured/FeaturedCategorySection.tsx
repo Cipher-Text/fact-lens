@@ -49,7 +49,7 @@ export function FeaturedCategorySection({
   const label =
     source.kind === "category"
       ? categoryLabel(t.categories, source.id, source.name)
-      : t.regions[source.id];
+      : categoryLabel(t.regions, source.id, source.name);
   const sectionId =
     source.kind === "category"
       ? `category-${source.id}`

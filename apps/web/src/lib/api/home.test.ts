@@ -49,6 +49,7 @@ describe("API homepage and region adapters", () => {
       if (key === "/public/navigation/en") return [{ key: "geopolitics", name: "Geopolitics", slug: "geopolitics", children: [{ key: "security", name: "Security", slug: "security" }] }];
       if (key === "/public/regions/en") return publicRegionListSchema.parse([region("asia"), region("unknown")]);
       if (key === "/public/news/en?region=asia&excludeFormat=opinion&limit=3") return list([item(70)]);
+      if (key === "/public/news/en?region=unknown&excludeFormat=opinion&limit=3") return list([]);
       return undefined;
     });
     const page = await homepageFromApi("en");
@@ -74,6 +75,8 @@ describe("API homepage and region adapters", () => {
     });
     const page = await homepageFromApi("en");
     expect(page.grouped?.categories).toMatchObject([{ category: "politics", name: "Politics" }]);
+    // The API supplies the poll separately; the page never invents one.
+    expect(page.grouped?.poll).toBeNull();
   });
 
   it("leaves empty sections out and returns a null hero and most-read list", async () => {
@@ -95,25 +98,31 @@ describe("API homepage and region adapters", () => {
     expect(page.regions).toBeNull();
   });
 
-  it("uses only valid nonempty regions and builds their covers from newest imaged stories", async () => {
+  it("shows every region the API has that has news, named by the API, and builds their covers from newest imaged stories", async () => {
     installFetch((key) => {
       if (key === "/public/news/bn-BD?excludeFormat=opinion&limit=50") return list([item(1), item(2, { image: true }), item(3)]);
-      if (key === "/public/regions/bn-BD") return publicRegionListSchema.parse([region("asia"), region("no-such-region"), region("europe")]);
+      if (key === "/public/regions/bn-BD") return publicRegionListSchema.parse([region("asia"), region("pacific"), region("europe")]);
       if (key === "/public/news/bn-BD?region=asia&excludeFormat=opinion&limit=3") return list([item(4)]);
       if (key === "/public/news/bn-BD?region=europe&excludeFormat=opinion&limit=3") return list([]);
+      if (key === "/public/news/bn-BD?region=pacific&excludeFormat=opinion&limit=3") return list([item(5)]);
       return undefined;
     });
     const page = await regionsPageFromApi("bn");
     expect(page.cover?.id).toBe("story2");
     expect(page.latest.map((story) => story.id)).toEqual(["story1", "story3"]);
-    expect(page.regions.map((block) => block.region)).toEqual(["asia"]);
+    expect(page.regions.map((block) => block.region)).toEqual(["asia", "pacific"]);
+    expect(page.regions[1]).toMatchObject({ region: "pacific", name: "pacific" });
   });
 
   it("filters opinions, limits region results to ten, and rejects unknown slugs", async () => {
     const stories = Array.from({ length: 11 }, (_, i) => item(i + 1));
-    installFetch((key) => key === "/public/news/en?region=asia&excludeFormat=opinion&limit=20" ? list(stories) : undefined);
+    installFetch((key) => {
+      if (key === "/public/regions/en") return publicRegionListSchema.parse([region("asia")]);
+      return key === "/public/news/en?region=asia&excludeFormat=opinion&limit=20" ? list(stories) : undefined;
+    });
     expect(await regionPageFromApi("en", "unknown")).toBeUndefined();
     const page = await regionPageFromApi("en", "asia");
+    expect(page?.name).toBe("asia");
     expect(page?.stories).toHaveLength(10);
     expect(page?.stories.every((story) => story.format !== "opinion" && story.regions.includes("asia"))).toBe(true);
   });

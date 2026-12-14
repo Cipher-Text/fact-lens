@@ -57,7 +57,7 @@ export interface Story {
   category: string;
   /** The section's name in this language, from the API. Absent on mock stories: the dictionary names those. */
   categoryName?: string;
-  regions: RegionId[]; // what the story is about, one or more (DR-411)
+  regions: string[]; // what the story is about, one or more (DR-411)
   title: string;
   summary?: string;
   author?: { name: string; slug: string };
@@ -76,7 +76,7 @@ export interface HeroContent {
 
 /** What a P-2 section features: a category or a region (DR-412). */
 export type FeaturedSource =
-  { kind: "category"; id: string; name?: string } | { kind: "region"; id: RegionId };
+  { kind: "category"; id: string; name?: string } | { kind: "region"; id: string; name?: string };
 
 /** P-2: the feature story in the wrapper (StoryCard side), three text stories in the rail (DR-451). */
 export interface FeaturedSection {
@@ -99,7 +99,9 @@ export interface AnalysisOpinionSection {
 }
 
 export interface RegionBlock {
-  region: RegionId;
+  region: string;
+  /** The region's name from the API. Absent on mock pages: the dictionary names those. */
+  name?: string;
   stories: Story[];
 }
 
@@ -131,7 +133,8 @@ export interface Homepage {
     southAsia: FeaturedSection | null;
     geopolitics: FeaturedSection | null;
   };
-  grouped: { categories: CategoryBlock[]; poll: Poll } | null;
+  /** `poll` is null when none is featured: the block then shows no poll, never a made-up one. */
+  grouped: { categories: CategoryBlock[]; poll: Poll | null } | null;
   mostRead: Story[] | null;
   regions: RegionBlock[] | null;
 }
@@ -197,7 +200,9 @@ export interface RegionsPage {
  */
 export interface RegionPage {
   lang: Lang;
-  region: RegionId;
+  region: string;
+  /** The region's name from the API. Absent on mock pages. */
+  name?: string;
   stories: Story[]; // 10 first, then 10 per load
 }
 

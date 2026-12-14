@@ -79,9 +79,8 @@ export function getNavItems(
 }
 
 /**
- * The navigation from the API menu: Home, then each parent menu with its child menus. Category
- * pages do not exist yet, so the links go to the homepage sections, as the static menu does
- * (DR-01).
+ * The navigation from the API menu: Home, then each parent menu with its child menus. Each
+ * links to its category page, which is one template for every section (ADR-084).
  */
 export function getApiNavItems(
   menu: ApiNavItem[],
@@ -90,22 +89,22 @@ export function getApiNavItems(
   path: string = "/",
 ): NavItem[] {
   const home = localizedPath(lang);
-  const link = (key: string) => {
-    const hash = `#category-${key}`;
-    return path === "/" ? hash : `${home}${hash}`;
-  };
+  const href = (key: string) => localizedPath(lang, `/category/${encodeURIComponent(key)}`);
+  const current = (key: string) => path === `/category/${key}`;
   return [
     { id: "home", label: t.header.navHome, href: home, current: path === "/" },
     ...menu.map((item) => ({
       id: item.key,
       label: item.name,
-      href: link(item.key),
+      href: href(item.key),
+      current: current(item.key),
       ...(item.children.length > 0
         ? {
             children: item.children.map((child) => ({
               id: child.key,
               label: child.name,
-              href: link(child.key),
+              href: href(child.key),
+              current: current(child.key),
             })),
           }
         : {}),

@@ -1,6 +1,6 @@
 import type { PublicNews, PublicMedia } from "@fact-lens/contracts";
 import { publicNewsListItemSchema } from "@fact-lens/contracts";
-import { regionIds, type ImageRef, type Lang, type RegionId, type Story } from "@/content/types";
+import type { ImageRef, Lang, Story } from "@/content/types";
 
 export type PublicNewsListItem = ReturnType<typeof publicNewsListItemSchema.parse>;
 
@@ -9,8 +9,9 @@ export function siteCategory(ref: { key: string } | null): string | null {
   return ref === null ? null : ref.key;
 }
 
-export function siteRegions(refs: Array<{ key: string }>): RegionId[] {
-  return refs.map(({ key }) => key).filter((key): key is RegionId => (regionIds as readonly string[]).includes(key));
+/** Every region the newsroom has made is kept, in the API's order (ADR-084). */
+export function siteRegions(refs: Array<{ key: string }>): string[] {
+  return refs.map(({ key }) => key);
 }
 
 export function imageFromMedia(media: PublicMedia | null, _lang: Lang): ImageRef | undefined {

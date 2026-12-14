@@ -7,10 +7,12 @@ import { getDictionary, isLang, langs, localizedPath } from "@/i18n";
 import { topicRobots } from "@/lib/seo";
 import { apiBase } from "@/lib/api/client";
 import { regionPageFromApi } from "@/lib/api/home";
+import { categoryLabel } from "@/lib/category-label";
 
 // One template for every region (spacing-layout-system.md 7C.2 Paths, Region row; DR-411).
-// Built at build time for bn and en. An unknown slug is a 404.
-export const dynamicParams = false;
+// With the API set, any region the newsroom has made is a page and the API says which exist;
+// without it, only the mock list is built. An unknown slug is a 404 either way (ADR-084).
+export const dynamicParams = true;
 
 export function generateStaticParams() {
   return langs.flatMap((lang) =>
@@ -26,7 +28,7 @@ export async function generateMetadata({
   const page = apiBase() ? await regionPageFromApi(lang, slug) : getRegionPage(lang, slug);
   if (!page) return {};
   return {
-    title: getDictionary(lang).regions[page.region],
+    title: categoryLabel(getDictionary(lang).regions, page.region, page.name),
     // Fewer than 3 stories: noindex, follow, as the topic page (layout 7E; DR-432).
     robots: topicRobots(page.stories.length),
     alternates: {

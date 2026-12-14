@@ -34,9 +34,9 @@ describe("API story adapters", () => {
     expect(storyFromListItem({ ...listItem, category: null }, "en")).toBeNull();
   });
 
-  it("filters regions without changing their order", () => {
-    expect(siteRegions(news.regions)).toEqual(["europe", "china"]);
-    expect(storyFromNews(news, "en")?.regions).toEqual(["europe", "china"]);
+  it("keeps every region the newsroom made, in the API's order", () => {
+    expect(siteRegions(news.regions)).toEqual(["europe", "unknown", "china"]);
+    expect(storyFromNews(news, "en")?.regions).toEqual(["europe", "unknown", "china"]);
   });
 
   it("uses the API short id for list and detail stories and selects the first author", () => {
