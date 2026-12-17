@@ -88,6 +88,8 @@ The certificate is saved under `/etc/letsencrypt/live/factlensv2/`. Install the 
 ```bash
 cp nginx/factlensv2.conf /opt/platform/reverse-proxy/conf/factlensv2.conf
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
+
+`factlensv2.conf` looks the site and newsroom containers up through Docker DNS on each request (`resolver 127.0.0.11` with a variable in `proxy_pass`), so recreating them on a deploy does not need an Nginx reload. A fixed `upstream` block would keep the old container address until a reload and answer 502 (seen on the `47deccb` deploy). Reinstall this file only when it changes.
 ```
 
 No cron job is needed. The VM's `platform-tls-renew.timer` runs twice daily and renews every certificate that an active Nginx vhost references, including `factlensv2`, then reloads Nginx and checks the HTTPS endpoints (`/opt/docs/OPERATIONS_RUNBOOK.md`, Automated TLS Renewal). Confirm the factlensv2 lineage appears in its next run: `journalctl -u platform-tls-renew.service`.
