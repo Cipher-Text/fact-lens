@@ -6,7 +6,7 @@ ARG NODE_IMAGE=node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
-RUN corepack enable && corepack prepare pnpm@12.9.1 --activate
+RUN corepack enable && corepack prepare pnpm@12.10.1 --activate
 WORKDIR /repo
 
 # deps: manifests only, so the install layer is cached until a dependency changes.
