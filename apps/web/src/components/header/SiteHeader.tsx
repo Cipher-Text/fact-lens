@@ -7,7 +7,7 @@ import { getDictionary, localizedPath, type Lang } from "@/i18n";
 
 import { Drawer } from "./Drawer";
 import { LanguageSwitch } from "./LanguageSwitch";
-import { fetchNavigation } from "@/lib/navigation";
+import { fetchNavigation, fetchRegions } from "@/lib/navigation";
 import { trendingFromApi } from "@/lib/api/search";
 
 import { getApiNavItems, getNavItems } from "./navItems";
@@ -41,7 +41,8 @@ type Props = {
  * ThemeButton (one ThemeButton at every width, DR-349). No subscribe button (DR-188). The logo is a text stand-in in brand color until
  * the logo file exists (BRD-06, COL-04, U-08). The logo type is `type-logo` (DR-306).
  *
- * It reads the menu from the API (`lib/navigation.ts`), with the static menu as the fallback.
+ * It reads the sections and regions from the API (`lib/navigation.ts`), with the static menu as
+ * the fallback.
  */
 export function SiteHeader({
   lang,
@@ -54,11 +55,12 @@ export function SiteHeader({
   // `use` instead of `await` keeps this component synchronous, so the page views that contain it
   // still render in unit tests; with no API set there is no promise at all.
   const menu = process.env.FACTLENS_API_URL ? use(fetchNavigation(lang)) : null;
+  const regions = process.env.FACTLENS_API_URL ? use(fetchRegions(lang)) : null;
   const trendingTerms = process.env.FACTLENS_API_URL
     ? use(trendingFromApi(lang))
     : getTrendingTerms(lang);
   const items = menu
-    ? getApiNavItems(menu, t, lang, path)
+    ? getApiNavItems(menu, t, lang, path, regions)
     : getNavItems(t, lang, path);
   const home = localizedPath(lang);
 

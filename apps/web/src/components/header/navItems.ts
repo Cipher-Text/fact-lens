@@ -1,5 +1,5 @@
 import { localizedPath, type Dictionary, type Lang } from "@/i18n";
-import type { ApiNavItem } from "@/lib/navigation";
+import type { ApiNavItem, ApiRegion } from "@/lib/navigation";
 
 export type NavItem = {
   id: string;
@@ -79,35 +79,55 @@ export function getNavItems(
 }
 
 /**
- * The navigation from the API menu: Home, then each parent menu with its child menus. Each
- * links to its category page, which is one template for every section (ADR-084).
+ * The navigation with the API menu, in the C-18 order: Home, South Asia, Regions, the API's
+ * sections (each parent with its child menus), Analysis. South Asia, Regions and Analysis
+ * are not sections in the API, so the site keeps them. The regions are the API's (ADR-084):
+ * South Asia shows only when the API has that region. With no region list (the API did not
+ * answer for it) the static ones stand in. Each section links to its category page.
  */
 export function getApiNavItems(
   menu: ApiNavItem[],
   t: Dictionary,
   lang: Lang,
   path: string = "/",
+  regions: ApiRegion[] | null = null,
 ): NavItem[] {
-  const home = localizedPath(lang);
+  const fixed = getNavItems(t, lang, path);
+  const pick = (id: string) => fixed.find((item) => item.id === id)!;
+  const regionItems = regions?.map(({ key, name }) => ({
+    id: key,
+    label: name,
+    href: localizedPath(lang, `/regions/${encodeURIComponent(key)}`),
+    current: path === `/regions/${key}`,
+  }));
+  const southAsia = regionItems
+    ? regionItems.find((region) => region.id === "south-asia")
+    : pick("south-asia");
+  const reserved = ["home", "south-asia", "regions", "analysis"];
   const href = (key: string) => localizedPath(lang, `/category/${encodeURIComponent(key)}`);
   const current = (key: string) => path === `/category/${key}`;
   return [
-    { id: "home", label: t.header.navHome, href: home, current: path === "/" },
-    ...menu.map((item) => ({
-      id: item.key,
-      label: item.name,
-      href: href(item.key),
-      current: current(item.key),
-      ...(item.children.length > 0
-        ? {
-            children: item.children.map((child) => ({
-              id: child.key,
-              label: child.name,
-              href: href(child.key),
-              current: current(child.key),
-            })),
-          }
-        : {}),
-    })),
+    pick("home"),
+    ...(southAsia ? [{ ...southAsia, id: "south-asia" }] : []),
+    { ...pick("regions"), ...(regionItems ? { children: regionItems } : {}) },
+    ...menu
+      .filter((item) => !reserved.includes(item.key))
+      .map((item) => ({
+        id: item.key,
+        label: item.name,
+        href: href(item.key),
+        current: current(item.key),
+        ...(item.children.length > 0
+          ? {
+              children: item.children.map((child) => ({
+                id: child.key,
+                label: child.name,
+                href: href(child.key),
+                current: current(child.key),
+              })),
+            }
+          : {}),
+      })),
+    pick("analysis"),
   ];
 }

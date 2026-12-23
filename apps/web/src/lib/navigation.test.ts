@@ -44,25 +44,34 @@ describe("parseNavigation", () => {
 });
 
 describe("getApiNavItems", () => {
-  it("puts Home first, then parents with their child menus", () => {
+  it("keeps the design order, with the sections between Regions and Analysis", () => {
     const items = getApiNavItems(menu, en, "en", "/");
-    expect(items.map((i) => i.id)).toEqual(["home", "world", "local"]);
+    expect(items.map((i) => i.id)).toEqual(["home", "south-asia", "regions", "world", "local", "analysis"]);
     expect(items[0]!.current).toBe(true);
-    expect(items[1]!.children?.map((c) => c.label)).toEqual(["Asia"]);
-    expect(items[2]!.children).toBeUndefined();
+    expect(items[3]!.children?.map((c) => c.label)).toEqual(["Asia"]);
+    expect(items[4]!.children).toBeUndefined();
   });
 
   it("links every menu to its category page, in the page's language", () => {
     const items = getApiNavItems(menu, en, "en", "/");
-    expect(items[1]!.href).toBe("/en/category/world");
-    expect(items[1]!.children?.[0]!.href).toBe("/en/category/asia");
-    expect(getApiNavItems(menu, { ...en }, "bn", "/")[2]!.href).toBe("/category/local");
+    expect(items[3]!.href).toBe("/en/category/world");
+    expect(items[3]!.children?.[0]!.href).toBe("/en/category/asia");
+    expect(getApiNavItems(menu, { ...en }, "bn", "/")[4]!.href).toBe("/category/local");
   });
 
   it("marks the open category page as current, on any page", () => {
     const items = getApiNavItems(menu, en, "en", "/category/asia");
     expect(items[0]!.current).toBe(false);
-    expect(items[1]!.current).toBe(false);
-    expect(items[1]!.children?.[0]!.current).toBe(true);
+    expect(items[3]!.current).toBe(false);
+    expect(items[3]!.children?.[0]!.current).toBe(true);
+  });
+
+  it("lists the API's regions, and South Asia only when the API has it", () => {
+    const region = (key: string, name: string) => ({ key, name, slug: key, description: null });
+    const items = getApiNavItems(menu, en, "en", "/regions/pacific", [region("pacific", "Pacific")]);
+    expect(items.map((i) => i.id)).toEqual(["home", "regions", "world", "local", "analysis"]);
+    expect(items[1]!.children).toEqual([{ id: "pacific", label: "Pacific", href: "/en/regions/pacific", current: true }]);
+    const withSouthAsia = getApiNavItems(menu, en, "en", "/", [region("south-asia", "South Asia")]);
+    expect(withSouthAsia[1]).toMatchObject({ id: "south-asia", href: "/en/regions/south-asia" });
   });
 });
