@@ -1,10 +1,10 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 
 export interface Rect { x: number; y: number; width: number; height: number }
 export interface ComposeSpec {
-  gradient?: { from: string; to: string; direction?: 'vertical' | 'horizontal' };
+  /** The opacities default to 0.8 at both ends; 0 at the start keeps that side of the photo clear. */
+  gradient?: { from: string; to: string; direction?: 'vertical' | 'horizontal'; fromOpacity?: number; toOpacity?: number };
   frame?: { color: string; width: number };
   headlineRegion: Rect;
   bylineRegion?: Rect;
@@ -32,16 +32,45 @@ export function calculateCrop(sourceWidth: number, sourceHeight: number, crop: R
   return { x, y, width, height };
 }
 
-export function fitTextRegion(text: string, region: Rect, fontSize: number): { x: number; y: number; width: number; height: number; fontSize: number } {
-  const size = Math.min(fontSize, region.height);
-  return { x: region.x, y: region.y, width: region.width, height: region.height, fontSize: size };
-}
-
 const escapeXml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
 const color = (value: string) => {
   if (!/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value)) throw new Error(`Invalid template color: ${value}`);
   return value;
 };
+
+const fontPath = (name: string) => join(__dirname, '../../assets/fonts', name);
+const FONT_FAMILY = 'Noto Sans,Noto Sans Bengali';
+
+/**
+ * Loading a font file makes it known to the text renderer for the rest of the process. Both are loaded before any
+ * text is drawn, so a headline that mixes Bangla and English finds each letter in a bundled font.
+ */
+let fontsLoaded: Promise<unknown> | undefined;
+const loadFonts = () => (fontsLoaded ??= (async () => {
+  for (const [family, file] of [['Noto Sans', 'NotoSans-Regular.ttf'], ['Noto Sans Bengali', 'NotoSansBengali-Regular.ttf']] as const) {
+    await sharp({ text: { text: 'a', font: `${family} 12`, fontfile: fontPath(file) } }).raw().toBuffer();
+  }
+})());
+
+/**
+ * The text as a transparent image, wrapped to the region's width. The template's size is the largest used: a long
+ * text is made smaller until all of it fits, and one that does not fit at under half that size is refused,
+ * because a card with a cut-off headline must not be produced.
+ */
+export async function renderText(text: string, region: Rect, fontSize: number, fill: string): Promise<{ input: Buffer; width: number; height: number; fontSize: number }> {
+  await loadFonts();
+  const smallest = Math.max(10, Math.floor(fontSize * 0.45));
+  for (let size = Math.max(smallest, Math.floor(fontSize)); size >= smallest; size = Math.floor(size * 0.93)) {
+    const { data, info } = await sharp({
+      text: {
+        text: `<span foreground="${fill}">${escapeXml(text)}</span>`,
+        font: `${FONT_FAMILY} ${size}`, width: region.width, wrap: 'word', rgba: true, dpi: 72,
+      },
+    }).png().toBuffer({ resolveWithObject: true });
+    if (info.width <= region.width && info.height <= region.height) return { input: data, width: info.width, height: info.height, fontSize: size };
+  }
+  throw new Error('The text is too long for this template');
+}
 
 export async function composeCard(input: ComposeInput): Promise<Buffer> {
   const { width, height, crop, headline, spec } = input;
@@ -59,39 +88,36 @@ export async function composeCard(input: ComposeInput): Promise<Buffer> {
   const overlays: sharp.OverlayOptions[] = [];
   const gradient = spec.gradient;
   const svgParts: string[] = [];
+  const texts: sharp.OverlayOptions[] = [];
   if (gradient) {
     const from = color(gradient.from), to = color(gradient.to);
     const horizontal = gradient.direction === 'horizontal';
-    svgParts.push(`<defs><linearGradient id="g" x1="0" y1="0" x2="${horizontal ? 1 : 0}" y2="${horizontal ? 0 : 1}"><stop offset="0" stop-color="${from}" stop-opacity="0.8"/><stop offset="1" stop-color="${to}" stop-opacity="0.8"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/>`);
+    const opacity = (value = 0.8) => {
+      if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Gradient opacity must be from 0 to 1');
+      return value;
+    };
+    svgParts.push(`<defs><linearGradient id="g" x1="0" y1="0" x2="${horizontal ? 1 : 0}" y2="${horizontal ? 0 : 1}"><stop offset="0" stop-color="${from}" stop-opacity="${opacity(gradient.fromOpacity)}"/><stop offset="1" stop-color="${to}" stop-opacity="${opacity(gradient.toOpacity)}"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/>`);
   }
   const textColor = color(spec.textColor ?? '#ffffff');
-const fontPath = (name: string) => join(__dirname, '../../assets/fonts', name);
-  const [latin, bengali] = await Promise.all([readFile(fontPath('NotoSans-Regular.ttf')), readFile(fontPath('NotoSansBengali-Regular.ttf'))]);
-  const fonts = `<style>@font-face{font-family:FactLens;src:url(data:font/ttf;base64,${latin.toString('base64')})} @font-face{font-family:FactLensBangla;src:url(data:font/ttf;base64,${bengali.toString('base64')})}</style>`;
-  const addText = (text: string, region: Rect | undefined, size: number) => {
+  const addText = async (text: string, region: Rect | undefined, size: number) => {
     if (!region || !text) return;
     if (region.x < 0 || region.y < 0 || region.width <= 0 || region.height <= 0 || region.x + region.width > width || region.y + region.height > height) throw new Error('Text region must fit inside the output dimensions');
-    const fitted = fitTextRegion(text, region, size);
-    const lines = text.split('\n');
-    const lineHeight = fitted.fontSize * 1.2;
-    const lineCount = Math.min(lines.length, Math.max(1, Math.floor(region.height / lineHeight)));
-    svgParts.push(`<defs><clipPath id="text-${svgParts.length}"><rect x="${region.x}" y="${region.y}" width="${region.width}" height="${region.height}"/></clipPath></defs><g clip-path="url(#text-${svgParts.length})">`);
-    lines.slice(0, lineCount).forEach((line, index) => {
-      const y = region.y + fitted.fontSize + index * lineHeight;
-      svgParts.push(`<text x="${region.x}" y="${y}" font-family="FactLens,FactLensBangla" font-size="${fitted.fontSize}" fill="${textColor}">${escapeXml(line)}</text>`);
-    });
-    svgParts.push('</g>');
+    const rendered = await renderText(text, region, size, textColor);
+    texts.push({ input: rendered.input, left: region.x, top: region.y });
   };
-  addText(headline, spec.headlineRegion, spec.fontSize ?? 48);
-  addText(input.byline ?? '', spec.bylineRegion, spec.bylineFontSize ?? 24);
+  await addText(headline, spec.headlineRegion, spec.fontSize ?? 48);
+  await addText(input.byline ?? '', spec.bylineRegion, spec.bylineFontSize ?? 24);
+  // The gradient lies under the text and the frame over it.
+  const layer = (parts: string[]) => {
+    if (parts.length) overlays.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${parts.join('')}</svg>`) });
+  };
+  layer(svgParts.splice(0));
+  overlays.push(...texts);
   if (spec.frame) {
     const frameColor = color(spec.frame.color);
     if (!Number.isFinite(spec.frame.width) || spec.frame.width < 0) throw new Error('Frame width must be non-negative');
     if (spec.frame.width > 0) svgParts.push(`<rect x="${spec.frame.width / 2}" y="${spec.frame.width / 2}" width="${width - spec.frame.width}" height="${height - spec.frame.width}" fill="none" stroke="${frameColor}" stroke-width="${spec.frame.width}"/>`);
   }
-  if (svgParts.length) {
-    const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${fonts}${svgParts.join('')}</svg>`);
-    overlays.push({ input: svg, blend: gradient ? 'over' : 'over' });
-  }
+  layer(svgParts);
   return background.composite(overlays).webp({ quality: 90, effort: 4 }).toBuffer();
 }
