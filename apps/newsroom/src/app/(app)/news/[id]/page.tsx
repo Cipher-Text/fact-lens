@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import {
   assignmentSchema, attachedSourceSchema, categorySchema, commentSchema, taxonomyRegionSchema, contributorSchema, deskSchema, localeSchema,
-  newsDetailSchema, newsPerformanceDetailSchema, timelineEntrySchema, generatedCardListItemSchema, cardTemplateSchema,
+  newsDetailSchema, newsPerformanceDetailSchema, timelineEntrySchema, generatedCardListItemSchema,
 } from '@fact-lens/contracts';
 import { RichBody } from '@/components/RichBody';
 import { CommentBox, CorrectionForm, MetaForm, NewPersonForm, ReviseForm, ResolveButton, NewsRegionPicker, NewsTagPicker, TransitionPanel, TranslationEditor } from '@/components';
@@ -11,7 +11,6 @@ import { SourceParts } from '@/components/SourceParts';
 import { LeadImagePicker } from '@/components/LeadImagePicker';
 import { AssignmentParts } from '@/components/AssignmentParts';
 import { RelatedPicker } from '@/components/RelatedParts';
-import { CardParts } from '@/components/CardParts';
 import { StickyHeader } from '@/components/StickyHeader';
 import { Tabs } from '@/components/Tabs';
 import { Badge, Empty, Panel, StatusBadge, WorkflowSteps } from '@/components/ui';
@@ -42,7 +41,7 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const here = `/news/${id}`;
   const principal = await getPrincipal();
-  const [detail, comments, timeline, sources, assignments, desks, categories, regions, locales, people, cards, templates] = await Promise.all([
+  const [detail, comments, timeline, sources, assignments, desks, categories, regions, locales, people, cards] = await Promise.all([
     load(api(`/news/${id}`, newsDetailSchema, { returnTo: here })),
     api(`/news/${id}/comments`, z.array(commentSchema.extend({ resolvedBy: z.string().nullable().optional() })), { returnTo: here }),
     api(`/news/${id}/timeline`, z.array(timelineEntrySchema), { returnTo: here }),
@@ -54,7 +53,6 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
     api('/reference/locales', z.array(localeSchema), { returnTo: here }),
     api('/contributors', z.array(contributorSchema), { returnTo: here }),
     api(`/news/${id}/cards`, z.array(generatedCardListItemSchema), { returnTo: here }),
-    api('/card-templates', z.array(cardTemplateSchema), { returnTo: here }),
   ]);
 
   const listSchema = z.object({ items: z.array(z.object({ id: z.string(), titles: z.record(z.string(), z.string()).default({}) })) });
@@ -104,6 +102,7 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
             {can(principal, 'analytics.read') && news.publishedAt ? (
               <Link href={`/news/${id}/performance`} className="underline">{views === undefined ? 'Performance' : `Performance · ${views} view${views === 1 ? '' : 's'}`}</Link>
             ) : null}
+            <Link href={`/news/${id}/cards`} className="underline">{cards.length === 0 ? 'Cards' : `Cards · ${cards.length}`}</Link>
             <Link href={`/news/${id}/history`} className="underline">History</Link>
           </span>
         </div>
@@ -216,12 +215,6 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
               <>
                 <h2 id="assign-h" className="sr-only">Assignments</h2>
             <AssignmentParts newsId={id} assignments={assignments} canCreate={can(principal, 'news.edit')} />
-              </>
-            ) },
-            { id: 'cards', label: 'Cards', badge: cards.length, content: (
-              <>
-                <h2 id="cards-h" className="sr-only">Cards</h2>
-            <CardParts newsId={id} cards={cards} templates={templates} translations={translations.map((t) => ({ locale: t.locale, title: t.title }))} canCreate={can(principal, 'news.edit')} />
               </>
             ) },
           ]} />

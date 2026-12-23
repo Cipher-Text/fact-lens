@@ -35,13 +35,13 @@ export function Tabs({ tabs, label }: { tabs: TabItem[]; label: string }) {
 
   return (
     <section className="rounded-xl border border-line bg-panel shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex overflow-x-auto border-b border-line px-2">
+      <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex overflow-x-auto border-b border-line px-1">
         {tabs.map((t) => {
           const selected = t.id === active;
           return (
             <button key={t.id} type="button" role="tab" id={idOf(t.id, 'tab')} aria-selected={selected} aria-controls={idOf(t.id, 'panel')} tabIndex={selected ? 0 : -1}
               onClick={() => setActive(t.id)}
-              className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium ${selected ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-fg'}`}>
+              className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-sm font-medium ${selected ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-fg'}`}>
               {t.label}
               {t.badge !== undefined && t.badge !== null && t.badge !== 0 ? (
                 <span className={`rounded-full px-1.5 text-xs tabular-nums ${t.attention ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' : selected ? 'bg-accent/10' : 'bg-line/70'}`}>{t.badge}</span>
