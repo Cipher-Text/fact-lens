@@ -15,7 +15,6 @@ import { CardParts } from '@/components/CardParts';
 import { StickyHeader } from '@/components/StickyHeader';
 import { Tabs } from '@/components/Tabs';
 import { Badge, Empty, Panel, StatusBadge, WorkflowSteps } from '@/components/ui';
-import { SourceBars, ViewsChart } from '@/components/PerformanceParts';
 import { ApiError, api, getPrincipal, staffNamer } from '@/lib/current';
 import { formatDateTime, pickTitle } from '@/lib/format';
 import { editorNote } from '@/lib/history';
@@ -77,6 +76,7 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
   const performance = can(principal, 'analytics.read') && news.publishedAt
     ? await api(`/analytics/news/${id}`, newsPerformanceDetailSchema, { returnTo: here }).catch(() => null)
     : null;
+  const views = performance?.locales.reduce((sum, l) => sum + l.allTime, 0);
   const heading = pickTitle(Object.fromEntries(translations.map((t) => [t.locale, t.title])));
   const canEdit = can(principal, 'news.edit') && editable && news.status !== 'ARCHIVED';
   const have = new Set(translations.map((t) => t.locale));
@@ -101,6 +101,9 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
           {detail.openCommentCount > 0 ? <Badge tone="warn">{`${detail.openCommentCount} open comment${detail.openCommentCount === 1 ? '' : 's'}`}</Badge> : null}
           <span className="ml-auto flex gap-3 text-sm">
             <a href="#next-h" className="hidden underline lg:inline">Workflow</a>
+            {can(principal, 'analytics.read') && news.publishedAt ? (
+              <Link href={`/news/${id}/performance`} className="underline">{views === undefined ? 'Performance' : `Performance · ${views} view${views === 1 ? '' : 's'}`}</Link>
+            ) : null}
             <Link href={`/news/${id}/history`} className="underline">History</Link>
           </span>
         </div>
@@ -221,28 +224,6 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
             <CardParts newsId={id} cards={cards} templates={templates} translations={translations.map((t) => ({ locale: t.locale, title: t.title }))} canCreate={can(principal, 'news.edit')} />
               </>
             ) },
-            ...(performance ? [{ id: 'performance', label: 'Performance', content: (
-              <>
-                <h2 id="performance-h" className="sr-only">Performance</h2>
-              <p className="mb-3 text-xs text-muted">Views are first views by a session in 24 hours, for {performance.from} to {performance.to} (Dhaka days). Updated hourly.</p>
-              <div className="space-y-5">
-                {performance.locales.map((l) => (
-                  <section key={l.locale} aria-label={`Performance in ${l.locale}`}>
-                    <h3 className="mb-1 text-sm font-semibold" lang={l.locale}>{l.locale}</h3>
-                    <dl className="mb-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-                      <div><dt className="text-xs text-muted">In period</dt><dd className="font-semibold tabular-nums">{l.total}</dd></div>
-                      <div><dt className="text-xs text-muted">Last 7 days</dt><dd className="tabular-nums">{l.last7}</dd></div>
-                      <div><dt className="text-xs text-muted">All time</dt><dd className="tabular-nums">{l.allTime}</dd></div>
-                      <div><dt className="text-xs text-muted">A day</dt><dd className="tabular-nums">{l.viewsPerDay}</dd></div>
-                    </dl>
-                    <ViewsChart series={l.perDay} label={`Views a day in ${l.locale}`} />
-                    <div className="mt-3"><SourceBars sources={l.sources} /></div>
-                    {l.rankInSection ? <p className="mt-2 text-xs text-muted">Place {l.rankInSection.rank} of {l.rankInSection.of} in {l.rankInSection.section} in this period.{l.peakDay ? ` Peak day ${l.peakDay}.` : ''}</p> : null}
-                  </section>
-                ))}
-              </div>
-              </>
-            ) }] : []),
           ]} />
         </div>
       </div>
