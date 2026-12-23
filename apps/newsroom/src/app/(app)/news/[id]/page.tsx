@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import {
@@ -11,11 +12,13 @@ import { LeadImagePicker } from '@/components/LeadImagePicker';
 import { AssignmentParts } from '@/components/AssignmentParts';
 import { RelatedPicker } from '@/components/RelatedParts';
 import { CardParts } from '@/components/CardParts';
+import { StickyHeader } from '@/components/StickyHeader';
 import { Tabs } from '@/components/Tabs';
 import { Badge, Empty, Panel, StatusBadge, WorkflowSteps } from '@/components/ui';
 import { SourceBars, ViewsChart } from '@/components/PerformanceParts';
 import { ApiError, api, getPrincipal, staffNamer } from '@/lib/current';
 import { formatDateTime, pickTitle } from '@/lib/format';
+import { editorNote } from '@/lib/history';
 import { can } from '@/lib/nav';
 import type { RelatedPick } from '@/lib/related';
 
@@ -67,8 +70,9 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
   const candidates = [...candidateMap.values()];
   const relatedPicks = related as RelatedPick[];
 
-  const nameOf = await staffNamer([detail.revision.changedBy, ...timeline.map((e) => e.actor), ...comments.map((c) => c.author)], here);
+  const nameOf = await staffNamer([detail.revision.changedBy, ...comments.map((c) => c.author)], here);
   const { news, revision, translations, editable } = detail;
+  const note = editorNote(news.status, revision, timeline);
   // The performance of a news item that has been live. A failure here must not break the page.
   const performance = can(principal, 'analytics.read') && news.publishedAt
     ? await api(`/analytics/news/${id}`, newsPerformanceDetailSchema, { returnTo: here }).catch(() => null)
@@ -89,20 +93,21 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
   return (
     <div>
       {/* On wide screens the header stays in view, so the state of the item and its title are never scrolled away while editing. */}
-      <header className="-mx-4 mb-5 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur lg:sticky lg:top-0 lg:z-10 lg:-mx-8 lg:px-8">
+      <StickyHeader className="-mx-4 mb-5 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={news.status} />
           <Badge>{`Revision ${revision.revisionNo}`}</Badge>
           <Badge tone={editable ? 'info' : 'neutral'}>{editable ? 'Open for editing' : 'Locked'}</Badge>
           {detail.openCommentCount > 0 ? <Badge tone="warn">{`${detail.openCommentCount} open comment${detail.openCommentCount === 1 ? '' : 's'}`}</Badge> : null}
-          <span className="ml-auto hidden gap-3 text-sm lg:flex">
-            <a href="#next-h" className="underline">Workflow</a>
-            <a href="#timeline-h" className="underline">Timeline</a>
+          <span className="ml-auto flex gap-3 text-sm">
+            <a href="#next-h" className="hidden underline lg:inline">Workflow</a>
+            <Link href={`/news/${id}/history`} className="underline">History</Link>
           </span>
         </div>
         <h1 className="mt-1.5 text-xl font-semibold leading-snug lg:line-clamp-2" lang={heading?.locale}>{heading?.text ?? 'Untitled'}</h1>
         <p className="text-sm text-muted">Revision opened {formatDateTime(revision.createdAt)} · last changed by {nameOf(revision.changedBy)}</p>
-      </header>
+        {note ? <p className="mt-1 text-sm lg:line-clamp-2" title={note.text}><span className="font-medium">{note.label}:</span> {note.text}</p> : null}
+      </StickyHeader>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
@@ -139,20 +144,6 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
               </div>
             </Panel>
           ) : null}
-
-          <Panel title="Timeline" id="timeline-h">
-            {timeline.length === 0 ? <Empty>Nothing yet.</Empty> : (
-              <ol className="space-y-2 text-sm">
-                {timeline.map((e, i) => (
-                  <li key={`${e.at}-${i}`}>
-                    <span className="font-medium">{describe(e)}</span>
-                    <span className="text-muted"> · {nameOf(e.actor)} · {formatDateTime(e.at)}{e.revisionNo ? ` · revision ${e.revisionNo}` : ''}</span>
-                    {e.reason ? <div className="text-muted">“{e.reason}”</div> : null}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Panel>
         </div>
 
         <div className="space-y-6">
@@ -258,19 +249,3 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
     </div>
   );
 }
-
-function describe(e: { action: string; from: string | null; to: string | null }): string {
-  switch (e.action) {
-    case 'news.transition': return `Moved ${label(e.from)} → ${label(e.to)}`;
-    case 'revision.created': return 'Opened a revision';
-    case 'news.create': return 'Created the news item';
-    case 'news.revise': return 'Opened a new revision of a published news item';
-    case 'news.correct': return 'Recorded a correction';
-    case 'news.meta_update': return 'Changed desk, section or credits';
-    case 'news.source_attach': return 'Attached a source';
-    case 'news.source_update': return 'Updated a source link';
-    case 'news.source_detach': return 'Removed a source';
-    default: return e.action;
-  }
-}
-const label = (s: string | null) => (s ? s.replace(/_/g, ' ').toLowerCase() : '—');

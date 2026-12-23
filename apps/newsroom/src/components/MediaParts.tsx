@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
 import { MAX_MEDIA_BYTES, type MediaDetail } from '@fact-lens/contracts';
 import { bff, bffUpload } from '@/lib/client';
 import { submitWith } from '@/lib/form';
@@ -13,6 +13,8 @@ type Failure = { message: string; issues: string[] } | null;
 
 /** Uploads one or more images, one request each, and reports every result. */
 export function UploadButton({ onUploaded, label = 'Upload images' }: { onUploaded: (assets: MediaDetail[]) => void; label?: string }) {
+  // A page can hold several pickers, so each input needs its own id or a label opens another picker's input.
+  const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Array<{ name: string; ok: boolean; text: string }>>([]);
@@ -44,9 +46,9 @@ export function UploadButton({ onUploaded, label = 'Upload images' }: { onUpload
 
   return (
     <div>
-      <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" id="media-file" aria-label={label}
+      <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" id={inputId} aria-label={label}
         onChange={(e) => void upload(e.target.files)} />
-      <label htmlFor="media-file" className={`${buttonClass('primary')} inline-block cursor-pointer ${busy ? 'opacity-50' : ''}`}>{busy ? 'Uploading…' : label}</label>
+      <label htmlFor={inputId} className={`${buttonClass('primary')} inline-block cursor-pointer ${busy ? 'opacity-50' : ''}`}>{busy ? 'Uploading…' : label}</label>
       <p className="mt-1 text-xs text-muted">JPEG, PNG or WebP. Location and camera details are removed.</p>
       {results.length > 0 ? (
         <ul className="mt-2 space-y-1 text-sm" aria-live="polite">
@@ -141,6 +143,7 @@ export function DeleteMedia({ id, usageCount }: { id: string; usageCount: number
 export function MediaPicker({ open, onClose, onChoose }: {
   open: boolean; onClose: () => void; onChoose: (choice: { mediaAssetId: string; alt: string }) => void;
 }) {
+  const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<MediaDetail[]>([]);
@@ -181,10 +184,10 @@ export function MediaPicker({ open, onClose, onChoose }: {
   };
 
   return (
-    <dialog ref={dialog} onClose={onClose} onCancel={onClose} aria-labelledby="picker-title"
+    <dialog ref={dialog} onClose={onClose} onCancel={onClose} aria-labelledby={titleId}
       className="m-auto w-[min(48rem,95vw)] rounded-lg border border-line bg-panel p-4 text-fg backdrop:bg-black/50">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id="picker-title" className="text-lg font-semibold">{chosen ? 'Insert image' : 'Choose an image'}</h2>
+        <h2 id={titleId} className="text-lg font-semibold">{chosen ? 'Insert image' : 'Choose an image'}</h2>
         <button type="button" className={buttonClass()} onClick={onClose}>Close</button>
       </div>
 

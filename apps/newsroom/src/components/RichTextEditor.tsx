@@ -53,7 +53,7 @@ function Toolbar({ editor, onImage }: { editor: Editor; onImage: () => void }) {
   }
 
   return (
-    <div role="toolbar" aria-label="Text formatting" className="sticky top-0 z-10 rounded-t border border-line bg-panel p-1">
+    <div role="toolbar" aria-label="Text formatting" className="sticky top-0 z-10 lg:top-[var(--sticky-header-height,0px)] rounded-t border border-line bg-panel p-1">
       <div className="flex items-center gap-x-3 gap-y-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
         <div role="group" aria-label="Text style" className="flex shrink-0 items-center gap-1 sm:flex-wrap">
         <select aria-label="Block style" value={s.heading} className="rounded border border-line bg-bg px-1 py-1 text-sm"
