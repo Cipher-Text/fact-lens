@@ -148,6 +148,7 @@
   --rank-chip-ink-end: 0.143em;
 
   --type-logo-size: 1.25rem;
+  --type-logo-lg-size: 2.75rem;
   --type-logo-weight: 700;
   --type-logo-line: 1;
 }
@@ -209,6 +210,7 @@
   --rank-chip-ink-end: 0.19em;
 
   --type-logo-line: 1.1;
+  --type-logo-lg-size: 2.5rem;
 }
 
 /* Below 600 the lead and cover step (text-4xl) takes the card title step (text-2xl), so
@@ -236,6 +238,17 @@ body {
   font-synthesis: none;
   overflow-wrap: break-word; /* TYP-25 */
   font-optical-sizing: auto;
+}
+
+/* Footer logo: one step at 600 (DR-507) */
+@media (min-width: 37.5rem) {
+  :root,
+  :lang(en) {
+    --type-logo-lg-size: 4rem;
+  }
+  :lang(bn) {
+    --type-logo-lg-size: 3.5rem;
+  }
 }
 
 @media (min-width: 48rem) {
@@ -273,6 +286,14 @@ body {
   font-size: 1.5rem;
   font-weight: var(--type-logo-weight);
   line-height: var(--type-logo-line);
+}
+
+@utility type-logo-lg {
+  font-family: var(--font-editorial-active);
+  font-size: var(--type-logo-lg-size);
+  font-weight: var(--type-logo-weight);
+  line-height: var(--text-7xl-line);
+  letter-spacing: var(--text-7xl-tracking);
 }
 
 /* Eyebrow and Chip only: uppercase in English, no case in Bangla (DR-216). */

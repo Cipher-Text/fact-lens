@@ -1,6 +1,6 @@
 # Fact Lens Typography System
 
-Version 2.25 · 5 November 2026 · IMP-125 follow-up (spec log imp-125-followup FU-02; DR-468): the TYP-13 exception covers the StoryCard `side` title with `large` too, which drops `text-balance` (3.2, TYP-13). Before: 2.24 · 5 November 2026 · Story card variants (IMP-125 spec log IM-06): the title role follows the StoryCard variant (3.2, 7.1; TYP-13 exception names `story-side`). Before: 2.23 · 4 November 2026 · Type scale (DR-454, DR-455, DR-456): one size scale with Tailwind names, `text-xs` to `text-7xl` and `text-section`, replaces the 25 `type-*` role utilities (Section 3). A role is a set of classes (Section 3.2). Before: 2.22 · 4 November 2026 · Analysis hub (spec log analysis AN-07, AN-12 to AN-14)
+Version 2.26 · 25 December 2026 · Footer (C-21; DR-502, DR-507): 3.3 and 8.2 `type-logo-lg`; 7.1 Footer links and group titles. Before: 2.25 · 5 November 2026 · IMP-125 follow-up (spec log imp-125-followup FU-02; DR-468): the TYP-13 exception covers the StoryCard `side` title with `large` too, which drops `text-balance` (3.2, TYP-13). Before: 2.24 · 5 November 2026 · Story card variants (IMP-125 spec log IM-06): the title role follows the StoryCard variant (3.2, 7.1; TYP-13 exception names `story-side`). Before: 2.23 · 4 November 2026 · Type scale (DR-454, DR-455, DR-456): one size scale with Tailwind names, `text-xs` to `text-7xl` and `text-section`, replaces the 25 `type-*` role utilities (Section 3). A role is a set of classes (Section 3.2). Before: 2.22 · 4 November 2026 · Analysis hub (spec log analysis AN-07, AN-12 to AN-14)
 
 This document is the single source for Fact Lens typography. It is for designers, developers and AI agents. Other documents link to the role table in Section 3. They do not copy values.
 
@@ -111,7 +111,7 @@ Notes:
 
 - Below 600px (`width < 37.5rem`), `text-4xl` takes the `text-2xl` size, line height and tracking. The lead and the cover then read as the cards on phones (Analysis spec log AN-14).
 - `text-nav` is the nav step: `text-xs` in English, `text-sm` in Bangla. The language choice is in the token, not in the NavBar (DR-346).
-- The logo keeps its own classes, `type-logo` and `type-logo-sm` (Section 3.3).
+- The logo keeps its own classes, `type-logo`, `type-logo-sm` and `type-logo-lg` (Section 3.3).
 
 ### 3.2 Role map
 
@@ -141,7 +141,7 @@ A role is a set of classes. Put all the classes of the role on the element. Use 
 | Nav | `type-nav` | `font-ui text-nav font-semibold` | 600 | Section 7.4 |
 | Button | `type-button` | `font-ui text-xs leading-tight font-semibold` | 600 | Same size at every width (DR-208) |
 | Input | `type-input` | `font-ui text-sm font-normal` | 400 | |
-| Logo | `type-logo`, `type-logo-sm` | `type-logo`, `type-logo-sm` | 700 | Section 3.3 |
+| Logo | `type-logo`, `type-logo-sm` | `type-logo`, `type-logo-sm`, `type-logo-lg` | 700 | Section 3.3 |
 
 A role "at weight 600" in Section 7 takes `font-semibold` in place of the weight of the role. `type-story-title-lg` is retired: no component used it.
 
@@ -152,7 +152,8 @@ Add `cn()` from `src/lib/utils.ts` when you merge classes. It knows the steps `t
 | Class | Size | Weight | Line height, EN / BN | Use |
 | --- | --- | --- | --- | --- |
 | `type-logo` | 20px; 28px from 768; 32px from 1024. When the bar is stuck: drawn at 24px by a transform (C-17), not by font size | 700 | 1 / 1.1 | Logo text stand-in in the TopBar until the logo file exists (BRD-06, BRD-09, DR-295, DR-306) |
-| `type-logo-sm` | 24px | 700 | 1 / 1.1 | The same role for the Footer and `Drawer.head` |
+| `type-logo-sm` | 24px | 700 | 1 / 1.1 | The same role for `Drawer.head` |
+| `type-logo-lg` | English 44px, Bangla 40px; from 600: 64px and 56px | 700 | 1.02 / 1.16 | The same role for the Footer (C-21, DR-507). The sizes are the two ends of `text-7xl`, with its line height and tracking. The size changes in one step at 600; it is not fluid |
 
 ### 3.4 Ink inset
 
@@ -368,7 +369,7 @@ The component names are in `component-system.md` Section 3. The role names are i
 | `StoryCard` `thumbnail`, `StoryListItem`, the region panel list rows (DR-254) | list title. The region panel first story is a StoryCard `top`: card title (DR-459) |
 | Card summary | summary |
 | Section heading (`SectionHeading`) | section title |
-| Logo text stand-in: TopBar; Footer and `Drawer.head` | `type-logo`; `type-logo-sm` (DR-306) |
+| Logo text stand-in: TopBar; `Drawer.head`; Footer | `type-logo`; `type-logo-sm`; `type-logo-lg` (DR-306, DR-507) |
 | Region name in a region panel | list title |
 | Category label (`Eyebrow`) | eyebrow |
 | Time, author (`MetaLine`) | metadata |
@@ -393,7 +394,8 @@ The component names are in `component-system.md` Section 3. The role names are i
 | Search clear button মুছুন (`Button` text) | button |
 | Trending label ট্রেন্ডিং | UI small at weight 600, `text-ink-muted` |
 | Trending terms | UI small at weight 600, `text-interactive`, no underline (`COL-06`, DR-216) |
-| Footer links | UI small at weight 600 (DR-216) |
+| Footer links | UI at weight 600 (DR-502) |
+| Footer group titles | UI small at weight 600 (DR-502) |
 | Footer copyright | metadata |
 
 Every homepage text uses a role in this table. Phones use the low end of each fluid role, so the hierarchy is the same at every width.
@@ -662,6 +664,7 @@ Put this in `src/styles/typography.css`. For the import order, see `spacing-layo
   --rank-chip-ink-end: 0.143em;
 
   --type-logo-size: 1.25rem;
+  --type-logo-lg-size: 2.75rem;
   --type-logo-weight: 700;
   --type-logo-line: 1;
 }
@@ -723,6 +726,7 @@ Put this in `src/styles/typography.css`. For the import order, see `spacing-layo
   --rank-chip-ink-end: 0.19em;
 
   --type-logo-line: 1.1;
+  --type-logo-lg-size: 2.5rem;
 }
 
 /* Below 600 the lead and cover step (text-4xl) takes the card title step (text-2xl), so
@@ -750,6 +754,17 @@ body {
   font-synthesis: none;
   overflow-wrap: break-word; /* TYP-25 */
   font-optical-sizing: auto;
+}
+
+/* Footer logo: one step at 600 (DR-507) */
+@media (min-width: 37.5rem) {
+  :root,
+  :lang(en) {
+    --type-logo-lg-size: 4rem;
+  }
+  :lang(bn) {
+    --type-logo-lg-size: 3.5rem;
+  }
 }
 
 @media (min-width: 48rem) {
@@ -787,6 +802,14 @@ body {
   font-size: 1.5rem;
   font-weight: var(--type-logo-weight);
   line-height: var(--type-logo-line);
+}
+
+@utility type-logo-lg {
+  font-family: var(--font-editorial-active);
+  font-size: var(--type-logo-lg-size);
+  font-weight: var(--type-logo-weight);
+  line-height: var(--text-7xl-line);
+  letter-spacing: var(--text-7xl-tracking);
 }
 
 /* Eyebrow and Chip only: uppercase in English, no case in Bangla (DR-216). */
@@ -865,6 +888,7 @@ Check these items in the first prototype, in English and Bangla, on desktop and 
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.26 | 2026-12-25 | Footer (C-21; DR-502, DR-507): Section 3.3 and 8.2 new logo class `type-logo-lg` for the Footer; `type-logo-sm` stays for `Drawer.head`. Section 7.1: Footer links UI at weight 600 (was UI small), Footer group titles UI small at weight 600 |
 | 2.25 | 2026-11-05 | IMP-125 follow-up (spec log imp-125-followup FU-02, DR-468): TYP-13 exception and the 3.2 role map: the StoryCard `side` title with `large` wraps pretty, no `text-balance` |
 | 2.24 | 2026-11-05 | Story card variants (IMP-125 spec log IM-06, DR-459): Section 3.2 and 7.1 name the title role by the StoryCard variant (`top`, `side`, `dated` card title; `thumbnail` list title; `side` with `large` the cover title); the P-6 region first story takes the card title; TYP-13 exception is the `story-side` title |
 | 2.23 | 2026-11-04 | Type scale (DR-454, DR-455, DR-456). Section 3: one scale of Tailwind 4 text classes, `text-xs` to `text-7xl` and `text-section`, with `leading-tight`, `leading-relaxed` and `text-nav`; a role is a set of classes (role map 3.2); the 25 `type-*` role utilities and the `--type-*-size`, `-weight`, `-line`, `-tracking` tokens are retired; `type-logo` and `type-logo-sm` stay (3.3); `type-story-title-lg` retired. New values: card title 20–24px, list title 16–20px, lead and cover title 24–36px, article title 26–38px, page title 28–40px (larger than the article title), article h2 22–30px, h3 18–22px, deck 16–20px with line height 1.5 / 1.6, summary 16px in both languages, metadata tracking 0. Section 3.4: ink inset tokens renamed `--text-lg-ink-*`, `--text-xs-ink-end`, shares kept. Section 4: body 18px and h3 22px at 1280 in both languages; floor 17px in both languages (TYP-11). TYP-01 and TYP-18: use only the scale classes. Section 7 names roles. Section 8.2 CSS. |
