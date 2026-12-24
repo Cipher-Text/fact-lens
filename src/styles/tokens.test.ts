@@ -81,6 +81,7 @@ describe("motion duration token (DR-357)", () => {
       ),
     );
     expect(own.map(definition)).toEqual([
+      "styles/components.css: --duration-globe-turn: 900ms;", // C-21, the globe only
       "styles/layout.css: --duration-slide: 450ms;",
     ]);
   });
