@@ -1,11 +1,12 @@
 # Fact Lens: Status
 
-Version 1.20 · 6 November 2026
+Version 1.21 · 25 December 2026
 
 The current state of the repository. It replaces `PROGRESS.md`, `HANDOVER.md`, `SPRINT.md`, the run logs and reports, and `prototype-findings.md` (removed 24 October 2026). Their open items are in `docs/ISSUES.md`. The session-start hook shows the "Now" section to Claude Code.
 
 ## Now
 
+- Branch: `task/footer`, task footer committed, the pull request to `dev` is next (spec log FO-01 to FO-12): the final Footer (C-21) on every page: three groups of links, the large logo, the social links, the copyright line and the globe. The globe is SVG, spins, and turns to a region on pointer or focus (`--duration-globe-turn`); its still pictures come from `scripts/footer-globe/still.mjs`.
 - featured-card-text-room (task) merged (PR #29, 6 Nov 2026; spec log FC-01 to FC-12): StoryCard `side` stacks below 1024 and is text 2 / 5, image 3 / 5 from 1024 (P-2 feature and the analysis hub cover); P-2 rules between the feature card and the rail (Divider.item below 1024, a dotted column-inset from 1024); one dotted pattern, 2px marks with a 4px gap, in the token `--divider-dots` (Divider.item, `divider-item-rail`, `divider-column-dotted`, Key points, IMP-129); `border` light `#a9a39e`, dark `#686b70`; `border-soft` dark `#43464b`; Divider.section 1px; Divider.rule `tone` (IMP-100: NavBar full band, Drawer, TopBar, article byline, Topics, dock). IMP-127 and IMP-130 closed by tajmin with no change. Full Chromium e2e on `dev` at 86574ba (6 Nov 2026): 1097 passed.
 
 - region (page) merged (PR #28, 5 Nov 2026; spec log RE-01 to RE-05): the region page `/regions/<slug>` and `/en/regions/<slug>` (layout 7H), in the order of the topic page: PageTitle with the region name, `MoreStoriesSection` with the `format` Eyebrow, 10 then 10, no ad band; below 3 stories noindex; every region has a page (Oceania: the title band only, U-63). The region's Drawer item is current, South Asia too on its page (two current Drawer links there, C-19). IMP-128 fixed: every `/regions/<slug>` link opens its page; the e2e reads the real Drawer links (PR 28 review). Full Chromium e2e on `dev` at d7db6ef (5 Nov 2026): 1089 passed.

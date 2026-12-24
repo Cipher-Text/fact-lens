@@ -113,16 +113,21 @@ export const bn = {
   ads: {
     label: "বিজ্ঞাপন",
   },
-  // The minimum footer (spacing-layout-system.md 7.4, DR-59). Working labels (U-30).
+  // Footer (component-system.md C-21, DR-502, DR-508). siteNav is the title of the third group;
+  // the other group titles and links use header, analysisOpinion, categories and regions.
   footer: {
     label: "ফুটার",
     siteNav: "সাইটের তথ্য",
     social: "সামাজিক মাধ্যমে ফ্যাক্ট লেন্স",
     about: "আমাদের সম্পর্কে",
-    contact: "যোগাযোগ",
+    team: "সম্পাদকীয় দল",
+    standards: "সম্পাদকীয় নীতিমালা",
     corrections: "সংশোধনী",
+    contact: "যোগাযোগ",
+    advertise: "বিজ্ঞাপন দিন",
     privacy: "গোপনীয়তা নীতি",
     terms: "শর্তাবলি",
+    accessibility: "প্রবেশগম্যতা",
     copyright: "© {year} {name}। সর্বস্বত্ব সংরক্ষিত।",
     // The text name of each icon link, for screen readers.
     facebook: "ফেসবুক",

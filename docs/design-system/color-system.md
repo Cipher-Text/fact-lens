@@ -1,6 +1,6 @@
 # Fact Lens Color System
 
-Version 2.19 · 6 November 2026 · Featured card and rules (spec log featured-card-text-room FC-05, FC-06): 2.5 and Section 5 `border` light `#A9A39E`, dark `#686B70`; `border-soft` dark `#43464B`. Before: Version 2.18 · 30 October 2026 · XC fixes (spec log xc-fixes XF-01): 2.9 `--color-page-title-band`; 2.1 the PageTitle band names it, no exception note (DR-424, DR-425). Before: Version 2.17 · 28 October 2026 · Category formats (spec log `category-formats.md` CF-06): `surface` is also the PageTitle band (C-43). Before: Version 2.16 · 24 October 2026 · Article page, checkpoint 1 (DR-389)
+Version 2.20 · 25 December 2026 · Footer (C-21; DR-504, DR-506, DR-507): 2.9 four Footer color tokens, Section 3 Footer pairs, Footer exceptions in COL-04, COL-06 and COL-13. Before: 2.19 · 6 November 2026 · Featured card and rules (spec log featured-card-text-room FC-05, FC-06): 2.5 and Section 5 `border` light `#A9A39E`, dark `#686B70`; `border-soft` dark `#43464B`. Before: Version 2.18 · 30 October 2026 · XC fixes (spec log xc-fixes XF-01): 2.9 `--color-page-title-band`; 2.1 the PageTitle band names it, no exception note (DR-424, DR-425). Before: Version 2.17 · 28 October 2026 · Category formats (spec log `category-formats.md` CF-06): `surface` is also the PageTitle band (C-43). Before: Version 2.16 · 24 October 2026 · Article page, checkpoint 1 (DR-389)
 
 The values are not final. Some colors can change after a few prototype rounds. Run the contrast tests in Section 3 again after each change.
 
@@ -64,7 +64,7 @@ Components use utilities only.
 
 | Token | Utility | Light | Dark | Use |
 | --- | --- | --- | --- | --- |
-| `brand` | `brand` | `#993314` | `#993314` | Logo, brand mark, editorial rules |
+| `brand` | `brand` | `#993314` | `#993314` | Logo, brand mark, editorial rules, the Footer ground in the light theme (`--color-footer`, Section 2.9) |
 | `interactive` | `interactive`, `primary`, `ring` | `#993314` | `#FC774F` | Links, buttons, active navigation, focus |
 | `interactive-hover` | `interactive-hover` | `#7F2A11` | `#FDA287` | Hover state |
 | `interactive-pressed` | `interactive-pressed` | `#6A230E` | `#FEC4B2` | Pressed state |
@@ -124,12 +124,16 @@ The utility name is the same as the token name, for example `text-success` and `
 
 ### 2.9 Component colors
 
-Components use the tokens in Sections 2.1 to 2.8. Two component color tokens are allowed; each only points at a token above (DR-294, DR-349, DR-425):
+Components use the tokens in Sections 2.1 to 2.8. Six component color tokens are allowed; each only points at a token above (DR-294, DR-349, DR-425, DR-507):
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
 | `--color-bar` | `brand` | `interactive` | The brand bar and the accents that follow it |
 | `--color-page-title-band` | `surface` | `surface` | The PageTitle band (C-43), class `bg-(--color-page-title-band)` (DR-424, DR-425) |
+| `--color-footer` | `brand` | `surface-elevated` | The Footer ground (C-21), class `bg-(--color-footer)` |
+| `--color-footer-ink` | `on-interactive` | `ink` | Footer logo, links, social icons, focus outline |
+| `--color-footer-muted` | `accent-soft` | `ink-muted` | Footer group titles, copyright line, globe lines |
+| `--color-footer-hover` | `accent-soft` | `interactive-hover` | Footer links and social icons, hover and pressed |
 
 They are in `component-system.md` Section 6. Add no other component color token without a decision.
 
@@ -175,6 +179,14 @@ Component pairs on `accent-soft` (NewsletterSignup panel, Section 2.9):
 | `error` icon on `accent-soft` (3:1) | 4.43 | 5.57 |
 | `border-interactive` on `accent-soft` (3:1) | 3.14 | 3.65 |
 
+Component pairs on the Footer ground (C-21, Section 2.9):
+
+| Pair | Light, on `#993314` | Dark, on `#303239` |
+| --- | --- | --- |
+| `--color-footer-ink` (text; focus outline, 3:1; selected text, inverted) | 7.06 | 11.74 |
+| `--color-footer-muted` (text, globe lines) | 5.01 | 5.07 |
+| `--color-footer-hover` (text) | 5.01 | 6.52 |
+
 Light `border-interactive` is `#7D7369` so that the newsletter email field border passes 3:1 on `accent-soft` (DR-238). The field background (`background`) is 4.42:1 against the border.
 
 Not tested: `ink-disabled` (WCAG does not apply to disabled controls) and the logo (WCAG does not apply to logos). `brand` on `#18191E` is 2.37:1, so `COL-04` limits its use.
@@ -201,6 +213,8 @@ Use `brand` for the logo, brand mark and editorial rules. Do not use it for link
 
 Exception: on the article page, the category in `ArticleHeader` is a filled button in `--color-bar` (brand in light, interactive in dark) with `on-interactive` text; hover `interactive-hover`, pressed `interactive-pressed` (DR-389). `COL-05` has the same exception.
 
+Exception: `brand` is the ground of the Footer (C-21) in the light theme, through `--color-footer` (DR-504, DR-506). In the dark theme the Footer ground is `surface-elevated`.
+
 Reason: `brand` is 2.37:1 on the dark background.
 
 ### COL-05 Use `interactive` for controls and UI links
@@ -221,6 +235,8 @@ Links have no underline. Hover and press change the color only (DR-199).
 | UI link | `interactive`, or the component text color in navigation and the footer | `interactive-hover` | `interactive-pressed` |
 
 Buttons use `interactive-hover` and `interactive-pressed` too. Social icon links (Drawer, Footer) are UI links: the icon changes color, with no wash (DR-220). The ghost icon buttons (TopBar menu, search and theme; the Drawer and SearchDialog close) and the TopBar language link work the same: `ink`, hover `interactive-hover`, pressed `interactive-pressed`, no wash (DR-349). Links inside article text: see `COL-07`. Every link shows the focus ring (`COL-13`).
+
+Exception: Footer links and social icons use `--color-footer-hover` for hover, and the pressed link keeps that color (DR-507).
 
 ### COL-07 Make links in body text visible without color
 
@@ -253,6 +269,8 @@ Give inputs, selects and checkboxes `border-interactive`. Use `border` for divid
 ### COL-13 Show a focus outline on every focusable element
 
 The base rule in Section 5 gives every focusable element a 2px `ring` outline with a 2px offset on `:focus-visible` (DR-225). Do not add focus classes. Do not use `ring-*` utilities: they compile to a shadow (`COL-15`).
+
+Exception: in the Footer the outline is `--color-footer-ink`, set in `components.css` (DR-507). Reason: the light `ring` is the same color as the Footer ground.
 
 ### COL-14 Use `on-destructive` on delete buttons
 
@@ -480,6 +498,7 @@ Examples:
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.20 | 2026-12-25 | Footer (C-21; DR-504, DR-506, DR-507): Section 2.9 adds `--color-footer`, `--color-footer-ink`, `--color-footer-muted` and `--color-footer-hover`; each points at existing tokens. Section 3 Footer pairs. Exceptions for the Footer in COL-04 (light ground), COL-06 (hover and pressed) and COL-13 (outline color). No new color value |
 | 2.19 | 2026-11-06 | Featured card and rules (spec log featured-card-text-room FC-05, FC-06; tajmin, 6 Nov 2026): `border` light `#CEC7BD` to `#A9A39E`, dark `#494D55` to `#686B70` (amends DR-358); `border-soft` dark `#2D3036` to `#43464B`, light unchanged (Section 2.5, Section 5). `skeleton` dark stays `#2D3036`. |
 | 2.18 | 2026-10-30 | XC fixes (spec log xc-fixes XF-01, DR-424, DR-425): Section 2.9 adds `--color-page-title-band` (`surface` in light and dark) and lists the two component color tokens; Section 2.1 the `surface` row names the band token, the exception note is removed. |
 | 2.17 | 2026-10-28 | Category formats (DR-415, spec log `category-formats.md` CF-06): Section 2.1 `surface` is also the PageTitle band (C-43), by tajmin's choice; other bands stay `surface-alt`, the P-4 and Footer panel bands `surface-elevated`. |
