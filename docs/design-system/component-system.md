@@ -1,6 +1,6 @@
 # Fact Lens Component System
 
-Version 1.35 · 6 November 2026 · DOC-61 (regions spec log RG-09; tajmin, 6 Nov 2026): the homepage regions slider is P-6 Regions; P-3b is removed (Section 3, the C-15 sheet). Docs only. Before: 1.34 · 6 November 2026 · Featured card and rules (spec log featured-card-text-room FC-01 to FC-12): C-24 `side` stacks below 1024 and is text 2 / 5, image 3 / 5 from 1024; P-2 the rules between the feature card and the rail; C-22 the dotted pattern (2px marks, 4px gap), the dotted column rule, Divider.section 1px, Divider.rule `tone` and its places (IMP-100); C-17, C-18, C-19 and the article lines use Divider.rule; Section 6 `--story-side-media-share`, `divider-item-rail`, `divider-column-dotted`, `--divider-dots` (FC-11); KeyPoints uses the Divider.item pattern (FC-12, IMP-129). Before: Version 1.33 · 5 November 2026 · Region page (spec log region RE-03 to RE-05): Section 3 region page sections and `RegionPageView`; `MoreStoriesSection` on the region page; C-18 and C-19 the current item on a region page; Section 8 region pages are built. Before: 1.32 · 5 November 2026 · Region hub (spec log regions RG-03 to RG-08): Section 3 region hub sections and `RegionsPageView`, `RegionsCoverSection`, `RegionsGroupedSection`; C-03 and C-23 option `eyebrowMode`; C-23 on the region hub; C-18 and C-19 Regions is current on the region hub; Section 8 the region hub is built. Before: 1.31 · 5 November 2026 · IMP-125 follow-up (spec log imp-125-followup FU-01 to FU-07; DR-464 to DR-470): C-24 `side` and the P-2 feature story: the image column is 2 / 3 of the whole card width, no minimum and no maximum (DR-464), and the title wraps pretty, also with `large`, no `text-balance` (DR-468); Section 6 `--story-side-media-min` removed and `story-side` updated; the C-24 places table: `top` adds the category page analysis block and names the P-6 region first story at every width; Section 3 the category cover hidden name is প্রধান খবর / Main story (DR-469). N-06 stays as written (DR-466). Version 1.30 covered IMP-125 spec log IM-01 to IM-11. Before: 1.30 · 5 November 2026 · Story roles and card variants (IMP-125 spec log IM-01 to IM-10; DR-450, DR-451, DR-453): N-06 story role names (lead, cover, top stories, feature); Section 3 `CategoryCoverSection`, `AnalysisCoverSection`, the P-2 rail as 3 text rows; Section 6 the `--space-story-*`, `--space-panel-large*`, `--space-inset-large-*`, `--space-overlap(-large)` names, `.overlap-large`, `--story-side-media-min` and `--story-side-media-share` replace the feature and analysis-lead media tokens, `story-side` replaces `story-split-lead`; C-02 option `large`; C-24 one `variant` prop (`top`, `thumbnail`, `side`, `dated`) with the title size per variant and `large`, every image 3:2; P-2 the `side` feature (1 : 2, no cap) and the text rail. Before: 1.29 · 4 November 2026 · Analysis hub (spec log analysis AN-03 to AN-06, AN-08 to AN-10, AN-15): Section 3 analysis hub sections and `AnalysisPageView`, `AnalysisHeroSection`, `AnalysisTopSection`; Section 6 `--story-analysis-lead-media-share`, `--story-analysis-lead-media-max`, `--space-analysis-top-row-gap` and `story-split-lead`; C-02 the analysis mosaic; C-24 size `lead` and the analysis hero; C-22 the first column-full place and its CSS; C-19 the current child link. Then, approved by tajmin (4 Nov 2026: "Add the spec changes"): C-16 the rail variant shows whenever the rail is a column, from 1024, on every page (AN-11, amends DR-245), C-18 and C-19 the one Analysis item (AN-16), C-43 `PageTitle.description` (AN-12), `story-split-lead` title wrap (AN-07). Before: 1.28 · 30 October 2026 · XC fixes (spec log xc-fixes XF-01 to XF-09): Section 6 `--color-page-title-band`, `--quote-mark-width`, `--divider-column-inset`, `--rd-anchor-size` rows, `--space-eyebrow-separator` retired; CPT-07 helper variables; CPT-10 the separator takes the text color of its line; C-08 the CPT-10 separator, `format` in the hero and the region columns (category on news, DR-433 as amended), More stories; C-43 names the band token; C-25 `eyebrowMode`; DR-133 and DR-135 only on C-14 (C-12, C-23). Before: 1.27 · 30 October 2026 · Topic page (Topic spec log TP-03 to TP-05): Section 3 topic page sections and `TopicPageView`; C-24 `dated`: the format label only on a row with no Eyebrow; C-34 and Section 8: the topic page is built. Before: 1.26 · 29 October 2026 · Docs cleanup (`task/docs-cleanup`): the spec text names a spec log by its page and item IDs, not by its file path (Sections 3, 6 and 7: Latest, category formats, most read, article page). No rule changes. Before: 1.25 · 28 October 2026 · Latest page (spec log `latest.md` LT-02, LT-03, LT-05): Section 3 `LatestPageView`, and `CategoryMoreStoriesSection`, `CategoryMoreStoriesList` renamed `MoreStoriesSection`, `MoreStoriesList` (LT-02); Section 6 load more motion (`story-added`, `story-image-fade`); C-24 `imageFadeIn`. Before: 1.24 · 28 October 2026 · Category formats (DR-415, spec log `category-formats.md` CF-01 to CF-08): Section 3 `CategoryFormatsSection`; C-43 PageTitle is a `surface` band with Divider.section and `--space-page-title-band` (24 / 32 / 40px) in Section 6; C-23 takes its heading, name and link from the page, and a body; C-06 `OpinionRows`; C-24 `dated` shows the format Eyebrow on an analysis story. Before: Version 1.23 · 28 October 2026 · URL format build (spec log `url-format.md` UF-04, UF-05): `--space-eyebrow-separator` (8px) in Section 6 and C-08; `.rd-category` replaces `.rd-kicker`; the 8 region labels in C-15 and Section 8. Before: Version 1.22 · URL format (IMP-97, `docs/tasks/url-format.md`): C-08 `format` mode and the article two-part Eyebrow; ArticleHeader.category is text links, not a button; C-34 Tags becomes Topics (`/topic/<slug>`); C-18 targets; South Asia replaces Bangladesh. Before: Homepage most read (IMP-99, spec log `home-most-read.md` HM-01 to HM-03, HM-05): C-07 RankedList has one layout, the rank chip, on the homepage and the category page; `@utility rank-list` in Section 6; DR-299 no longer covers RankedList
+Version 1.36 · 25 December 2026 · Footer (DR-502 to DR-509): the C-21 sheet is final; Section 6 four `--color-footer*` tokens and the Footer focus and selection CSS; Section 3, Section 8 and C-43 follow. Before: 1.35 · 6 November 2026 · DOC-61 (regions spec log RG-09; tajmin, 6 Nov 2026): the homepage regions slider is P-6 Regions; P-3b is removed (Section 3, the C-15 sheet). Docs only. Before: 1.34 · 6 November 2026 · Featured card and rules (spec log featured-card-text-room FC-01 to FC-12): C-24 `side` stacks below 1024 and is text 2 / 5, image 3 / 5 from 1024; P-2 the rules between the feature card and the rail; C-22 the dotted pattern (2px marks, 4px gap), the dotted column rule, Divider.section 1px, Divider.rule `tone` and its places (IMP-100); C-17, C-18, C-19 and the article lines use Divider.rule; Section 6 `--story-side-media-share`, `divider-item-rail`, `divider-column-dotted`, `--divider-dots` (FC-11); KeyPoints uses the Divider.item pattern (FC-12, IMP-129). Before: Version 1.33 · 5 November 2026 · Region page (spec log region RE-03 to RE-05): Section 3 region page sections and `RegionPageView`; `MoreStoriesSection` on the region page; C-18 and C-19 the current item on a region page; Section 8 region pages are built. Before: 1.32 · 5 November 2026 · Region hub (spec log regions RG-03 to RG-08): Section 3 region hub sections and `RegionsPageView`, `RegionsCoverSection`, `RegionsGroupedSection`; C-03 and C-23 option `eyebrowMode`; C-23 on the region hub; C-18 and C-19 Regions is current on the region hub; Section 8 the region hub is built. Before: 1.31 · 5 November 2026 · IMP-125 follow-up (spec log imp-125-followup FU-01 to FU-07; DR-464 to DR-470): C-24 `side` and the P-2 feature story: the image column is 2 / 3 of the whole card width, no minimum and no maximum (DR-464), and the title wraps pretty, also with `large`, no `text-balance` (DR-468); Section 6 `--story-side-media-min` removed and `story-side` updated; the C-24 places table: `top` adds the category page analysis block and names the P-6 region first story at every width; Section 3 the category cover hidden name is প্রধান খবর / Main story (DR-469). N-06 stays as written (DR-466). Version 1.30 covered IMP-125 spec log IM-01 to IM-11. Before: 1.30 · 5 November 2026 · Story roles and card variants (IMP-125 spec log IM-01 to IM-10; DR-450, DR-451, DR-453): N-06 story role names (lead, cover, top stories, feature); Section 3 `CategoryCoverSection`, `AnalysisCoverSection`, the P-2 rail as 3 text rows; Section 6 the `--space-story-*`, `--space-panel-large*`, `--space-inset-large-*`, `--space-overlap(-large)` names, `.overlap-large`, `--story-side-media-min` and `--story-side-media-share` replace the feature and analysis-lead media tokens, `story-side` replaces `story-split-lead`; C-02 option `large`; C-24 one `variant` prop (`top`, `thumbnail`, `side`, `dated`) with the title size per variant and `large`, every image 3:2; P-2 the `side` feature (1 : 2, no cap) and the text rail. Before: 1.29 · 4 November 2026 · Analysis hub (spec log analysis AN-03 to AN-06, AN-08 to AN-10, AN-15): Section 3 analysis hub sections and `AnalysisPageView`, `AnalysisHeroSection`, `AnalysisTopSection`; Section 6 `--story-analysis-lead-media-share`, `--story-analysis-lead-media-max`, `--space-analysis-top-row-gap` and `story-split-lead`; C-02 the analysis mosaic; C-24 size `lead` and the analysis hero; C-22 the first column-full place and its CSS; C-19 the current child link. Then, approved by tajmin (4 Nov 2026: "Add the spec changes"): C-16 the rail variant shows whenever the rail is a column, from 1024, on every page (AN-11, amends DR-245), C-18 and C-19 the one Analysis item (AN-16), C-43 `PageTitle.description` (AN-12), `story-split-lead` title wrap (AN-07). Before: 1.28 · 30 October 2026 · XC fixes (spec log xc-fixes XF-01 to XF-09): Section 6 `--color-page-title-band`, `--quote-mark-width`, `--divider-column-inset`, `--rd-anchor-size` rows, `--space-eyebrow-separator` retired; CPT-07 helper variables; CPT-10 the separator takes the text color of its line; C-08 the CPT-10 separator, `format` in the hero and the region columns (category on news, DR-433 as amended), More stories; C-43 names the band token; C-25 `eyebrowMode`; DR-133 and DR-135 only on C-14 (C-12, C-23). Before: 1.27 · 30 October 2026 · Topic page (Topic spec log TP-03 to TP-05): Section 3 topic page sections and `TopicPageView`; C-24 `dated`: the format label only on a row with no Eyebrow; C-34 and Section 8: the topic page is built. Before: 1.26 · 29 October 2026 · Docs cleanup (`task/docs-cleanup`): the spec text names a spec log by its page and item IDs, not by its file path (Sections 3, 6 and 7: Latest, category formats, most read, article page). No rule changes. Before: 1.25 · 28 October 2026 · Latest page (spec log `latest.md` LT-02, LT-03, LT-05): Section 3 `LatestPageView`, and `CategoryMoreStoriesSection`, `CategoryMoreStoriesList` renamed `MoreStoriesSection`, `MoreStoriesList` (LT-02); Section 6 load more motion (`story-added`, `story-image-fade`); C-24 `imageFadeIn`. Before: 1.24 · 28 October 2026 · Category formats (DR-415, spec log `category-formats.md` CF-01 to CF-08): Section 3 `CategoryFormatsSection`; C-43 PageTitle is a `surface` band with Divider.section and `--space-page-title-band` (24 / 32 / 40px) in Section 6; C-23 takes its heading, name and link from the page, and a body; C-06 `OpinionRows`; C-24 `dated` shows the format Eyebrow on an analysis story. Before: Version 1.23 · 28 October 2026 · URL format build (spec log `url-format.md` UF-04, UF-05): `--space-eyebrow-separator` (8px) in Section 6 and C-08; `.rd-category` replaces `.rd-kicker`; the 8 region labels in C-15 and Section 8. Before: Version 1.22 · URL format (IMP-97, `docs/tasks/url-format.md`): C-08 `format` mode and the article two-part Eyebrow; ArticleHeader.category is text links, not a button; C-34 Tags becomes Topics (`/topic/<slug>`); C-18 targets; South Asia replaces Bangladesh. Before: Homepage most read (IMP-99, spec log `home-most-read.md` HM-01 to HM-03, HM-05): C-07 RankedList has one layout, the rank chip, on the homepage and the category page; `@utility rank-list` in Section 6; DR-299 no longer covers RankedList
 
 This document is the single source for the homepage and article page components: their names, parts, variants, sizes per width, content rules, accessibility and checks. It is for designers, developers and AI agents.
 
@@ -57,7 +57,7 @@ This file is the only home of the component specs (DR-372, DR-377). To change it
 | C-18 | `NavBar` | Page chrome | Approved | DR-41, DR-157, DR-223, DR-287, DR-295, DR-349 |
 | C-19 | `Drawer` | Page chrome | Approved | DR-21, DR-41, DR-56, DR-170, DR-181, DR-182, DR-185, DR-188, DR-223, DR-226, DR-227, DR-228, DR-280, DR-295, DR-302, DR-306, DR-331, DR-349 |
 | C-20 | `SearchDialog` | Page chrome | Approved | DR-21, DR-186, DR-187, DR-189, DR-190, DR-191, DR-192, DR-227, DR-228, DR-231, DR-280, DR-349 |
-| C-21 | `Footer` | Page chrome | Provisional | DR-59, DR-157, DR-193 (provisional; extension after run 2, CMP-33), DR-224, DR-264, DR-306, DR-314 |
+| C-21 | `Footer` | Page chrome | Approved | DR-59, DR-184, DR-278, DR-301, DR-314, DR-332, DR-502 to DR-509 |
 | C-27 | `ArticleHeader` | Article page | Approved | DR-386, DR-388, DR-389, DR-390 |
 | C-28 | `Byline` | Article page | Approved | DR-386, DR-390 |
 | C-29 | `LeadMedia` | Article page | Approved | DR-386, DR-390 |
@@ -105,7 +105,7 @@ In page order. The pattern ID links to `spacing-layout-system.md` Section 7.2.
 | P-5 | `MostReadSection` | সর্বাধিক পঠিত / Most read | `MostReadSection.list` | RankedList (C-07, 5 items) | Numbered list: from 1024 the middle and end of three columns (1 to 3, then 4 and 5), the start column empty; 2 list columns from 600; 1 on phones (C-07). No MoreLink |
 | P-6 | `RegionsSection` | অঞ্চলসমূহ / Regions | `RegionsSection.slider` | RegionSlider (C-15) | Slider from 600px, tabs (Chip) on phones |
 |  |  |  | `RegionsSection.more` | MoreLink | আরও দেখুন / See more, like every section |
-| — | `Footer` | – | – | Footer (C-21) | Logo, social links, About, Contact, Corrections, Privacy, Terms |
+| — | `Footer` | – | – | Footer (C-21) | Logo, social links, three groups of page links, copyright line, globe |
 
 Category page sections (`spacing-layout-system.md` 7B, DR-402). In page order, between the top ad and the footer.
 
@@ -206,7 +206,7 @@ Code names to change: the code uses the approved names above, and the folder nam
 | Top stories | The two OverlapCards under LeadStory in HeroSection. |
 | Heading | SectionHeading: the divider bar and the h2 label of a section or block. |
 | Band | A full-width ad row between sections (AdSlot variant band). |
-| Panel band | A full-width surface-elevated row with its content in the shell: AnalysisSection and Footer (DR-264). Not an ad band. |
+| Panel band | A full-width surface-elevated row with its content in the shell: AnalysisSection (DR-264). Not an ad band. |
 | WithRail | Layout part: the Wrapper and the Rail of a section in one grid. Used by HeroSection, FeaturedCategorySection and GroupedCategoriesSection. No rail content: the Wrapper spans the shell (DR-271). |
 
 ### 3.3 Labels
@@ -349,6 +349,10 @@ These tokens add to the tokens of the three foundation documents. Put them in `s
 | `--bar-brand` | 6px | 8px | 10px | Thickness of the brand bar on LeadStory | DR-86 |
 | `--color-bar` | brand (light) / interactive (dark) |  |  | Color of the brand bar | DR-86 |
 | `--color-page-title-band` | surface (light) / surface (dark) |  |  | C-43 PageTitle band background. Class `bg-(--color-page-title-band)`, as `--color-bar`; no `@theme` utility (tajmin, 30 Oct 2026) | DR-424, DR-425 |
+| `--color-footer` | brand (light) / surface-elevated (dark) |  |  | C-21 ground. Class `bg-(--color-footer)`; the other three work the same | DR-506, DR-507 |
+| `--color-footer-ink` | on-interactive (light) / ink (dark) |  |  | C-21 logo, links, social icons, focus outline | DR-507 |
+| `--color-footer-muted` | accent-soft (light) / ink-muted (dark) |  |  | C-21 group titles, copyright line, globe lines | DR-507 |
+| `--color-footer-hover` | accent-soft (light) / interactive-hover (dark) |  |  | C-21 links and social icons, hover and pressed | DR-507 |
 | `--space-inset-large` | start 0, end 2rem (32px) | clamp(2rem, 4.2cqi, 2.5rem) | same (40px at 952) | Image edge to the large panel edge, each side. Scales with the card width, 32 to 40px | DR-86, DR-89, DR-453 |
 | `--space-panel-large` | 1rem top and end, 0 at the start | 1.5rem (24px) | 2rem (32px) | Padding inside the large panel (LeadStory, OverlapCard `large`) | DR-86, DR-453 |
 | `--space-overlap-large` | 2rem (32px) | clamp(4rem, 10cqi, 6rem) | same (95px at 952) | How far the large panel covers the image. Scales with the card width, 64 to 96px (65 at 648, 72 at 720) | DR-86, DR-89, DR-453 |
@@ -397,6 +401,10 @@ In CSS, `--bar-section` is the pair `--bar-section-width` and `--bar-section-hei
   --color-bar: var(--brand);
   --color-meta: var(--ink-muted);
   --color-page-title-band: var(--surface);
+  --color-footer: var(--brand);
+  --color-footer-ink: var(--on-interactive);
+  --color-footer-muted: var(--accent-soft);
+  --color-footer-hover: var(--accent-soft);
   --button-height: 3rem;
   --button-padding: 1.25rem;
   --icon-button-size: 2.75rem;
@@ -421,6 +429,19 @@ In CSS, `--bar-section` is the pair `--bar-section-width` and `--bar-section-hei
 .dark {
   --color-bar: var(--interactive);
   --color-page-title-band: var(--surface);
+  --color-footer: var(--surface-elevated);
+  --color-footer-ink: var(--ink);
+  --color-footer-muted: var(--ink-muted);
+  --color-footer-hover: var(--interactive-hover);
+}
+
+/* Footer (C-21, DR-507): focus and selection on its own ground */
+[data-footer] :focus-visible {
+  outline-color: var(--color-footer-ink);
+}
+[data-footer] ::selection {
+  background: var(--color-footer-ink);
+  color: var(--color-footer);
 }
 
 @media (min-width: 37.5rem) {
@@ -578,7 +599,7 @@ The container rule sets the lead tokens on `.lead-story`, so the `@container` is
 
 ```
 
-`--color-bar` and `--color-page-title-band` are the two allowed component color tokens (color §2.9, DR-294, DR-349, DR-425); each only points at a color token. The NewsletterSignup colors (after prototype run 2, DR-239) are in `color-system.md` Section 2.9.
+`--color-bar`, `--color-page-title-band` and the four `--color-footer*` tokens are the allowed component color tokens (color §2.9, DR-294, DR-349, DR-425, DR-507); each only points at a color token. The NewsletterSignup colors (after prototype run 2, DR-239) are in `color-system.md` Section 2.9.
 
 Article page tokens (`--rd-*`, `--ad-inline-w`, `--ad-inline-h`) are in `src/styles/reader.css`, scoped under `.rd`. `spacing-layout-system.md` Section 7A lists them (DR-386). The shadcn `Dialog` motion is the `dialog-panel` utility in `components.css` (DR-390).
 
@@ -1265,7 +1286,7 @@ Space after the band: space-module, set by the page.
 **Checks.**
 
 - One `h1` on the page.
-- The band is `--color-page-title-band` (`surface`), not the page background and not `surface-elevated` (the P-4 and Footer panel bands).
+- The band is `--color-page-title-band` (`surface`), not the page background and not `surface-elevated` (the P-4 panel band, and the Footer in the dark theme).
 - The band reaches both edges of the viewport; the title lines up with the page content.
 - No radius, no border, no shadow.
 
@@ -1581,23 +1602,71 @@ Search panel from TopBar.search, from 768. Phones search inside the Drawer.
 
 #### C-21 Footer
 
-**Status:** Provisional · **Decisions:** DR-59, DR-157, DR-193 (provisional; extension after run 2, CMP-33), DR-224, DR-264, DR-306, DR-314
+**Status:** Approved · **Decisions:** DR-59, DR-184, DR-278, DR-301, DR-314, DR-332, DR-502 to DR-509
 
-The minimum footer (DR-59) after the last ad band. Wireframe V2 look: everything centered.
+The last row of every page, after the last ad band: the logo, the social links, three groups of page links, the copyright line, and a globe that the page end cuts off.
 
-**Variants.** None.
+**Variants.** None. The colors change with the theme: `brand` ground in light, `surface-elevated` ground in dark.
 
 | Part | Spec |
 | --- | --- |
-| `Footer.panel` | Panel band (layout §5.3, DR-264): surface-elevated across the full viewport width; contents in the shell, so they align with the page gutter (288px at 320). Block inset only: 40px under 600px, 48px from 600px; no inline inset. Contents centered. CPT-15 exception |
-| `Footer.logo` | Same stand-in as TopBar.logo: type-logo-sm, 24px (DR-306) |
-| `Footer.social` | 5 links 44 x 44 in this order: Facebook, YouTube, X, Instagram, LinkedIn. Filled brand marks (Simple Icons 13.21.0, CC0), drawn in code (SocialIcon), no icon package (DR-301, DR-314), 20px, ink color, each with a text name for screen readers (DR-184). UI link states: icon interactive-hover, pressed interactive-pressed, no wash (DR-220). Placeholder targets: each network front page until the real account URLs are known (DR-278) |
-| `Footer.links` | আমাদের সম্পর্কে /about, যোগাযোগ /contact, সংশোধনী /corrections, গোপনীয়তা নীতি /privacy, শর্তাবলি /terms (same paths under /en; 404 until the pages exist, DR-278): type-ui-sm 600 (DR-216) ink-secondary, 24px apart, wrap centered. UI link: hover interactive-hover, pressed interactive-pressed, no underline (COL-06, DR-199) |
-| `Footer.copyright` | metadata size, ink-muted |
+| `Footer.ground` | Full viewport width, `--color-footer`. Content in the Shell. It is not a panel band: it has its own block inset (exception to LAY-20, DR-504) |
+| `Footer.logo` | Text stand-in, as TopBar.logo, until BRD-06: type-logo-lg, `--color-footer-ink`, at the start. Link to the homepage |
+| `Footer.social` | 5 links 44 x 44, 4px apart, in this order: Facebook, YouTube, X, Instagram, LinkedIn. Filled brand marks (Simple Icons 13.21.0, CC0), drawn in code (SocialIcon), no icon package (DR-301, DR-314), 20px, `--color-footer-ink`, each with a text name for screen readers (DR-184). The row moves out 12px, so that the ink of the outer icon is on the shell edge. Placeholder targets: each network front page until the real account URLs are known (DR-278) |
+| `Footer.groupTitle` | `h2`, UI small at weight 600, `--color-footer-muted`, 8px above its lists. Plain text, not a link (CPT-13) |
+| `Footer.links` | UI at weight 600, `--color-footer-ink`, rows of 44px or more with no gap. No underline. Hover `--color-footer-hover`; the pressed link keeps the hover color (DR-507) |
+| `Footer.regionMark` | A 6px square in `--color-footer-ink`, 8px before a region label. It shows only while the pointer or the focus is on that link. `aria-hidden` |
+| `Footer.copyright` | Metadata, `--color-footer-muted`, under the group about the site, on its left edge. The year is in Dhaka time (DR-332) |
+| `Footer.globe` | Lines of latitude in `--color-footer-muted`, behind the text. `aria-hidden` |
 
-| Part | Phone or narrow | Tablet or medium | Desktop or wide |
+**Groups.** Each group is a `nav` with the group title as its name.
+
+| Group | First list | Second list |
+| --- | --- | --- |
+| সব বিভাগ / All sections | সর্বশেষ / Latest `/latest`, বিশ্লেষণ / Analysis `/analysis`, মতামত / Opinion `/opinion`, অঞ্চলসমূহ / Regions `/regions` | The 5 categories, in this order: `geopolitics`, `economy`, `security`, `technology`, `history` |
+| অঞ্চলসমূহ / Regions | The first half of the region list (DR-411): `americas`, `europe`, `russia`, `middle-east` | The second half: `south-asia`, `china`, `asia`, `oceania` |
+| সাইটের তথ্য / About the site | আমাদের সম্পর্কে / About `/about`, সম্পাদকীয় দল / Editorial team `/team`, সম্পাদকীয় নীতিমালা / Editorial standards `/editorial-standards`, সংশোধনী / Corrections `/corrections`, যোগাযোগ / Contact `/contact` | বিজ্ঞাপন দিন / Advertise `/advertise`, গোপনীয়তা নীতি / Privacy `/privacy`, শর্তাবলি / Terms `/terms`, প্রবেশগম্যতা / Accessibility `/accessibility` |
+
+The paths are the same under `/en`. A page that is not built gives a 404 (DR-278, DR-508).
+
+**Layout.** The tiers are viewport tiers, because the Footer is always in the Shell.
+
+| Part | Under 600 | 600 to 1023 | 1024 to 1279 | From 1280 |
+| --- | --- | --- | --- | --- |
+| Space above the logo | 48px | 56px | 72px | 72px |
+| Logo and social links | Stacked, 16px apart | One row, social links at the end | One row | One row |
+| Space to the groups | 32px | 40px | 48px | 48px |
+| Groups | Stacked, 32px apart | Two halves, 32px between the rows. Row 1: all sections, regions. Row 2: about the site | One row, spread over the Shell | One row, spread over the Shell |
+| Space between the two lists | All sections 40px. The other groups: two equal columns, 16px | All sections 24px; regions 24px, 48px from 768 | 32px | All sections 56px; the other groups 48px |
+| Copyright line | 32px below the last group | 24px below the legal links | 24px below the group | 24px below the group |
+| Top of the globe | 32px below the copyright line | 32px below the copyright line | 32px below the copyright line | 62px above the bottom of the copyright line, between the groups. From 1440 to 1920 this goes evenly to 42px (DR-509). It must not touch the text |
+
+From 600 to 1023, the group about the site has three lists of three: about, team, standards; corrections, contact, advertise; privacy, terms, accessibility. The third list and the copyright line are in the right half, on the left edge of the regions group. The space between the halves is 32px, and 48px from 768. From 768 the first list is 148px wide in both rows, so that the lists line up.
+
+**Globe.**
+
+| Value | 390 and narrower | 1440 | 1920 and wider |
 | --- | --- | --- | --- |
-| Links | Wrap to 2 centered lines | One line | One line |
+| Radius | 330px | 820px | 1044px |
+| Height that shows | 310px | 540px | 645px |
+| Bangladesh, below the top of the globe | 118px | 236px | 290px |
+| Space between two lines, at the center | 6.5px | 8px | 8.7px |
+
+- Between these widths each value grows evenly with the width of the Footer (DR-505, DR-509). Read the width from the container (CPT-04), not with `vw` (LAY-02).
+- The globe is centered in the Footer. The page end and the page sides cut it off.
+- Land: thick lines, 62% of the space between two lines. Sea: 1px lines at 40% opacity. Each has one flat weight. The lines get closer to the edge of the globe: at height v from the center, the space is the center space x (0.42 + 0.58 x (1 - (v / radius)²)^¼).
+- No country borders, no rings, no marker, no shading and no color for the sea.
+- Land data: Natural Earth 1:50m land (public domain), in rows of half a degree.
+- First view: Bangladesh (90.4 E, 23.7 N) on the middle line. The view tilts from 0 to 50 degrees south only, because lines of latitude look like rings near a pole.
+
+**Motion** (DR-503; exception to DR-346 for the Footer only, DR-504).
+
+- The globe spins all the time, west to east, 2 degrees a second: one turn in 3 minutes. The lines stay still; the land moves along them.
+- A region link turns the globe to its region in 900ms (ease in and out), on pointer or focus, and holds it there. When the pointer or the focus leaves, the globe tilts back in 900ms and spins again.
+- Region views (longitude, latitude): `americas` -92, 18; `europe` 15, 49; `russia` 92, 61; `middle-east` 45, 27; `south-asia` 78, 21; `china` 104, 34; `asia` 112, 14; `oceania` 134, -25. A region with no view here does not turn the globe.
+- There is no pause control. This does not meet WCAG 2.2.2; tajmin accepts it (DR-503).
+- Draw the moving globe on the graphics chip (WebGL), 24 to 30 frames a second. Run it only while the Footer is on the screen and the tab shows.
+- Show a still picture of the first view before the globe starts, with reduced motion, and when WebGL is not available. The still globe does not turn to a region.
 
 **Content.**
 
@@ -1605,11 +1674,16 @@ The minimum footer (DR-59) after the last ad band. Wireframe V2 look: everything
 
 **Accessibility.**
 
-- footer landmark; links in a list.
+- footer landmark; the links are in lists.
+- The globe has no content: every region is a text link.
+- Focus outline `--color-footer-ink`, and selected text in inverted colors (Section 6, DR-507).
 
 **Checks.**
 
-- Not surface-alt (ad look).
+- Light ground `brand`, dark ground `surface-elevated`; no `dark:` class in the component (COL-03).
+- At 600, 768, 1023, 1024, 1280, 1440 and 1920, in both languages: the globe does not touch the text, and nothing is wider than the page.
+- With reduced motion, nothing moves.
+- The globe does not draw while the Footer is off the screen.
 
 ### Article page
 
@@ -1826,7 +1900,7 @@ A short confirmation (link copied, saved). `role="status"`, `aria-live="polite"`
 
 | Item | What to do now |
 | --- | --- |
-| Footer (C-21) | Provisional. Run 2 builds the drawn look. The design extension comes after run 2 (CMP-33). |
+| Footer (C-21) | The account URLs of the social links are not known: use the front page of each network (DR-278). Measure the globe on a real low-cost phone before the merge. |
 | SearchDialog Trending terms | The term source (editorial or analytics) is not decided. Use mock terms. |
 | RegionSlider region list | The backend owns the regions and their order (DR-411). Use the working list of 8: americas, europe, russia, middle-east, south-asia, china, asia, oceania. Labels (tajmin, 28 Oct 2026): আমেরিকা / Americas, ইউরোপ / Europe, রাশিয়া / Russia, মধ্যপ্রাচ্য / Middle East, দক্ষিণ এশিয়া / South Asia, চীন / China, এশিয়া / Asia, ওশেনিয়া / Oceania. The code works with any number of regions. |
 | English labels | Working labels until IA-06. |
