@@ -124,7 +124,7 @@ export function AccountRow({ account, self, roles, policy }: { account: Account;
               <button type="button" disabled={pending} className={buttonClass()} onClick={() => run('PUT', `${path}/status`, { status: 'active' }, () => undefined)}>Turn on</button>
             )}
             {account.status !== 'disabled' ? (
-              <button type="button" disabled={pending} className={buttonClass()} onClick={() => run<Invitation>('POST', `${path}/invitation`, undefined, setInvitation, 'New link created')}>New setup link</button>
+              <button type="button" disabled={pending} className={buttonClass()} onClick={async () => { if (await confirm({ title: `Make a new setup link for ${account.displayName}?`, message: 'Their sign-ins end now. Whoever opens the link can set a new password and authenticator app, so send it only to them.', confirmLabel: 'Make the link', danger: true })) run<Invitation>('POST', `${path}/invitation`, undefined, setInvitation, 'New link created'); }}>New setup link</button>
             ) : null}
             <button type="button" className={buttonClass()} onClick={() => setShowRoles(!showRoles)} aria-expanded={showRoles}>Change roles</button>
             {policy === 'optional' && account.mfaConfirmed ? (
@@ -138,6 +138,7 @@ export function AccountRow({ account, self, roles, policy }: { account: Account;
               <button type="submit" disabled={pending} className={buttonClass('primary')}>Save roles</button>
             </form>
           ) : null}
+          {account.status === 'invited' ? <p className="text-sm text-muted">This account has not finished setting up. Make a new setup link and send it to the person.</p> : null}
           {invitation ? <LinkBox invitation={invitation} onClose={() => setInvitation(null)} /> : null}
           {error ? <Notice kind="error" message={error.message} issues={error.issues} /> : null}
         </div>

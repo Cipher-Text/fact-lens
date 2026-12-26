@@ -167,6 +167,20 @@ describe.skipIf(!adminUrl)('account administration (database)', () => {
     expect((await list()).find((a) => a.id === made.body.userId)?.status).toBe('disabled');
   });
 
+  it('moves a disabled account that never finished setting up back to invited, where a new link works', async () => {
+    const made = await invite('reopened@example.org');
+    const id = made.body.userId as string;
+    const status = (value: 'active' | 'disabled') => t.call({ method: 'PUT', url: `/accounts/${id}/status`, roles: ['admin'], body: { status: value } });
+    await status('disabled');
+    const on = await status('active');
+    expect(on.status).toBe(200);
+    expect(on.body.status).toBe('invited');
+    // The link from before it was turned off stays dead; only a new one works.
+    expect((await accept(tokenFrom(made.body.link))).statusCode).toBe(400);
+    const again = await t.call({ method: 'POST', url: `/accounts/${id}/invitation`, roles: ['admin'] });
+    expect((await accept(tokenFrom(again.body.link))).statusCode).toBe(200);
+  });
+
   it('keeps at least one active administrator, and stops an administrator removing or turning off their own account', async () => {
     const put = (id: string, what: 'roles' | 'status', body: unknown, sub?: string) =>
       t.call({ method: 'PUT', url: `/accounts/${id}/${what}`, roles: ['admin'], body, ...(sub ? { sub } : {}) });

@@ -262,7 +262,10 @@ export class AccountsService {
     return this.one(userId);
   }
 
-  /** Turns an account off (ending its sign-ins) or on. An account can be turned on only after its setup is confirmed. */
+  /**
+   * Turns an account off (ending its sign-ins) or on. A disabled account that never finished its setup goes back to
+   * `invited` instead of `active`: it still cannot sign in, and an administrator can now make it a new setup link.
+   */
   async setStatus(userId: string, input: AccountStatusChange, actor: Actor): Promise<Account> {
     await withTransaction(this.pool, async (db) => {
       const user = await this.requireUser(db, userId);
@@ -277,10 +280,11 @@ export class AccountsService {
       } else {
         const factor = await db.query('SELECT 1 FROM mfa_factor WHERE user_id = $1 AND confirmed_at IS NOT NULL', [userId]);
         const needsFactor = (await this.policy.get(db)) === 'required';
-        if (!user.password_hash || (needsFactor && !factor.rows[0])) {
+        const ready = Boolean(user.password_hash) && !(needsFactor && !factor.rows[0]);
+        if (!ready && user.status !== 'disabled') {
           throw new ConflictException({ message: 'This account has not finished setting up.', reason: 'not_ready' });
         }
-        await db.query(`UPDATE app_user SET status = 'active', failed_sign_ins = 0, locked_until = NULL WHERE id = $1`, [userId]);
+        await db.query('UPDATE app_user SET status = $2, failed_sign_ins = 0, locked_until = NULL WHERE id = $1', [userId, ready ? 'active' : 'invited']);
       }
       await this.audit.record({
         actorType: 'human', actorId: actor.principal.subject, action: input.status === 'disabled' ? 'account.disabled' : 'account.enabled',
@@ -504,8 +508,8 @@ export class AccountsService {
     return `${opts.newsroomUrl.replace(/\/+$/, '')}/sign-in/invitation#token=${token}`;
   }
 
-  private async requireUser(db: Db, userId: string): Promise<{ password_hash: string | null }> {
-    const { rows } = await db.query<{ password_hash: string | null }>('SELECT password_hash FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
+  private async requireUser(db: Db, userId: string): Promise<{ password_hash: string | null; status: Account['status'] }> {
+    const { rows } = await db.query<{ password_hash: string | null; status: Account['status'] }>('SELECT password_hash, status FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
     if (!rows[0]) throw new NotFoundException('Not found');
     return rows[0];
   }
