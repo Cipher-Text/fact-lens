@@ -1,9 +1,10 @@
 import { Body, Controller, Get, HttpCode, Inject, Optional, Post, Req, Res } from '@nestjs/common';
-import { devSignInSchema, mfaVerifySchema, recoverySignInSchema, signInSchema, type DevAccount, type SignInResult, type SignedIn } from '@fact-lens/contracts';
+import { devSignInSchema, mfaVerifySchema, passwordResetConfirmSchema, passwordResetRequestSchema, recoverySignInSchema, signInSchema, type DevAccount, type SignInResult, type SignedIn } from '@fact-lens/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from './decorators';
 import { parse } from '../common/http';
 import { limiterAddress, TRUST_PROXY } from '../common/reader-address';
+import { PasswordResetService } from './password-reset.service';
 import { SignInService, type Issued } from './sign-in.service';
 import { REFRESH_COOKIE, SESSION_SECONDS, sessionSecondsOf, type SignInOptions, SIGNIN_OPTIONS } from './sign-in.options';
 
@@ -50,6 +51,7 @@ export class SignInController {
   constructor(
     @Inject(SignInService) private readonly signIn: SignInService,
     @Inject(SIGNIN_OPTIONS) private readonly options: SignInOptions | null,
+    @Inject(PasswordResetService) private readonly reset: PasswordResetService,
     @Optional() @Inject(TRUST_PROXY) private readonly trustProxy: boolean = false,
   ) {}
 
@@ -59,6 +61,21 @@ export class SignInController {
   async password(@Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<SignInResult> {
     const input = parse(signInSchema, body);
     return this.finish(await this.signIn.signIn(input.email, input.password, limiterAddress(req, this.trustProxy), deviceOf(req)), reply);
+  }
+
+  /** Asks for a reset link by email. The same answer whether or not the address has an account. */
+  @Post('password-reset')
+  @HttpCode(202)
+  async requestReset(@Body() body: unknown, @Req() req: FastifyRequest): Promise<void> {
+    await this.reset.request(parse(passwordResetRequestSchema, body).email, limiterAddress(req, this.trustProxy));
+  }
+
+  /** Sets a new password from the emailed link. */
+  @Post('password-reset/confirm')
+  @HttpCode(204)
+  async confirmReset(@Body() body: unknown, @Req() req: FastifyRequest): Promise<void> {
+    const input = parse(passwordResetConfirmSchema, body);
+    await this.reset.confirm(input.token, input.password, limiterAddress(req, this.trustProxy));
   }
 
   /** Development only (ADR-064): the dev accounts the newsroom lists on its sign-in page. 404 unless DEV_QUICK_LOGIN is on. */

@@ -178,3 +178,13 @@ export async function confirmSetup(enrolmentToken: string, code: string, ip: str
   }
   return data.recoveryCodes as string[];
 }
+
+/** Asks the API to email a reset link. It answers the same whether or not the address has an account. */
+export async function requestPasswordReset(email: string, ip: string | null): Promise<void> {
+  await post('/auth/password-reset', { email }, { ip });
+}
+
+/** Sets a new password with the token from the emailed link. */
+export async function confirmPasswordReset(token: string, password: string, ip: string | null): Promise<void> {
+  await post('/auth/password-reset/confirm', { token, password }, { ip });
+}

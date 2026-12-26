@@ -52,6 +52,8 @@ import { PublicSearchController } from './search/public-search.controller';
 import { TrendingService } from './search/trending.service';
 import { SignInController } from './auth/sign-in.controller';
 import { SignInService } from './auth/sign-in.service';
+import { PasswordResetService } from './auth/password-reset.service';
+import { MAILER, mailerFromEnv } from './mail/mailer';
 import { AccountsService } from './auth/accounts.service';
 import { AccountsController, InvitationsController } from './auth/accounts.controller';
 import { SIGNIN_OPTIONS } from './auth/sign-in.options';
@@ -99,6 +101,8 @@ import type { Pool } from 'pg';
     AdsPublicService,
     { provide: ADS_OPTIONS, useFactory: () => ({ redirectSecret: loadApiEnv().ADS_REDIRECT_SECRET ?? null }) },
     SignInService,
+    PasswordResetService,
+    { provide: MAILER, useFactory: () => mailerFromEnv(loadApiEnv()) },
     AccountsService,
     OwnAccountService,
     MfaPolicyService,

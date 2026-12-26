@@ -85,8 +85,14 @@ export const invitationSchema = z.object({
   expiresAt: z.iso.datetime({ offset: true }),
   /** The link to pass on, containing the one-time token. Shown once. */
   link: z.string().url(),
+  /** True when the link was also emailed to the person. */
+  emailed: z.boolean(),
 });
 export type Invitation = z.infer<typeof invitationSchema>;
+
+/** "Forgot password": the address to send the link to, then the new password with the link's token. */
+export const passwordResetRequestSchema = z.object({ email: emailSchema }).strict();
+export const passwordResetConfirmSchema = z.object({ token: z.string().min(20).max(256), password: passwordSchema }).strict();
 
 export const invitationAcceptSchema = z.object({ token: z.string().min(20).max(256), password: passwordSchema }).strict();
 export type InvitationAccept = z.infer<typeof invitationAcceptSchema>;

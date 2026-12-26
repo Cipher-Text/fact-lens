@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Audit actions that belong on a person's own activity list, and how the newsroom words them is up to it. */
 const ACTIVITY_ACTIONS = [
   'auth.sign_in', 'auth.sign_out', 'auth.sign_in_failed', 'auth.locked', 'auth.refresh_reuse', 'auth.session_revoked',
-  'account.invitation_accepted', 'account.password_changed', 'account.password_set', 'account.password_change_failed', 'account.profile_changed',
+  'account.invitation_accepted', 'account.password_changed', 'account.password_set', 'account.password_reset_requested', 'account.password_reset', 'account.password_change_failed', 'account.profile_changed',
   'account.mfa_enabled', 'account.mfa_confirmed', 'account.mfa_disabled', 'account.mfa_disable_failed', 'account.mfa_reset',
   'account.recovery_codes_regenerated', 'account.recovery_codes_renewed', 'account.recovery_codes_failed',
   'account.roles', 'account.enabled', 'account.disabled',

@@ -20,7 +20,7 @@ export type ServiceName = 'api' | 'worker' | 'newsroom' | 'web';
  * holds. The worker and the API share INTERNAL_API_TOKEN, and the API also owns the database and Redis addresses.
  */
 export const SERVICE_SECRETS: Record<ServiceName, readonly string[]> = {
-  api: ['DATABASE_URL', 'REDIS_URL', 'INTERNAL_API_TOKEN', 'AUTH_SIGNING_KEY', 'AUTH_ENCRYPTION_KEY', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'GEMINI_API_KEY', 'POLL_HASH_SECRET', 'ADS_REDIRECT_SECRET'],
+  api: ['DATABASE_URL', 'REDIS_URL', 'INTERNAL_API_TOKEN', 'AUTH_SIGNING_KEY', 'AUTH_ENCRYPTION_KEY', 'RESEND_API_KEY', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'GEMINI_API_KEY', 'POLL_HASH_SECRET', 'ADS_REDIRECT_SECRET'],
   worker: ['DATABASE_URL', 'REDIS_URL', 'INTERNAL_API_TOKEN'],
   newsroom: ['SESSION_SECRET', 'OIDC_CLIENT_SECRET'],
   web: [],
@@ -66,6 +66,9 @@ export const apiEnvSchema = z.object({
   AUTH_AUDIENCE: z.string().min(1).default('fact-lens-api'),
   /** The newsroom's public address, where invitation links point. Shared with the newsroom's own setting. */
   NEWSROOM_BASE_URL: z.string().url().optional(),
+  /** Email through Resend (ADR-063): the key and the sender, for example "Fact Lens <no-reply@mail.example.org>". Both or neither. */
+  RESEND_API_KEY: z.string().optional().transform((v) => v?.trim() || undefined),
+  MAIL_FROM: z.string().optional().transform((v) => v?.trim() || undefined),
   /** Shared secret for the worker's calls to /internal. Unset disables those endpoints. */
   INTERNAL_API_TOKEN: z.string().min(32).optional(),
   // Object storage for media. `fs` writes to a local folder (development); `s3` is any S3-compatible
@@ -116,6 +119,9 @@ export const apiEnvSchema = z.object({
   }
   if (env.NODE_ENV === 'production' && env.STORAGE_DRIVER !== 's3') {
     ctx.addIssue({ code: 'custom', path: ['STORAGE_DRIVER'], message: 'must be s3 in production' });
+  }
+  if (Boolean(env.RESEND_API_KEY) !== Boolean(env.MAIL_FROM)) {
+    ctx.addIssue({ code: 'custom', path: [env.RESEND_API_KEY ? 'MAIL_FROM' : 'RESEND_API_KEY'], message: 'email needs both RESEND_API_KEY and MAIL_FROM' });
   }
   const signInConfigured = Boolean(env.AUTH_SIGNING_KEY || env.AUTH_ENCRYPTION_KEY);
   if (signInConfigured || env.NODE_ENV === 'production') {

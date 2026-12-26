@@ -28,7 +28,7 @@ export default async function AccountsPage() {
       <header>
         <h1 className="text-xl font-semibold">Accounts</h1>
         <p className="mt-1 text-sm text-muted">
-          The people who sign in to the newsroom. Invite someone with a one-time link, or set a password for an account yourself.
+          The people who sign in to the newsroom. Invite someone with a one-time link (emailed where email is set up), or set a password for an account yourself.
           A password you set leaves their authenticator app as it is; whoever opens a setup link chooses a new password and can
           set the app up again. Both end that account&apos;s sign-ins.
         </p>

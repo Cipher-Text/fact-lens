@@ -330,7 +330,7 @@ export class SignInService {
    * The attempts from one address across the sign-in endpoints, in windows set by `rate_limit.login`. Without Redis
    * nothing is limited. A test may pin the count with `attemptsPerMinute` in the options.
    */
-  private async limit(ip: string | null): Promise<void> {
+  async limit(ip: string | null): Promise<void> {
     if (!this.redis || !ip) return;
     const set = await this.loginLimit();
     const slot = Math.floor(Date.now() / 1000 / set.windowSeconds);

@@ -54,6 +54,8 @@ import { PublicSearchController } from './search/public-search.controller';
 import { TrendingService } from './search/trending.service';
 import { SignInController } from './auth/sign-in.controller';
 import { SignInService } from './auth/sign-in.service';
+import { PasswordResetService } from './auth/password-reset.service';
+import { MAILER, type Mailer } from './mail/mailer';
 import { AccountsService } from './auth/accounts.service';
 import { AccountsController, InvitationsController } from './auth/accounts.controller';
 import { OwnPasswordController } from './auth/own-password.controller';
@@ -83,7 +85,7 @@ export const TEST_INTERNAL_TOKEN = 'test-internal-token-0123456789abcdef';
 
 /** Pass `storage` to run the app on another store; the default is an in-memory one that tests can inspect. */
 export async function startTestApp<S extends ObjectStorage = MemoryStorage>(
-  adminUrl: string, opts: { internalToken?: string | null; maxUploadBytes?: number; storage?: S; gemini?: GeminiOptions; polls?: PollOptions; trustProxy?: boolean; redisUrl?: string | null; ownHosts?: string[]; signIn?: SignInOptions | null } = {},
+  adminUrl: string, opts: { internalToken?: string | null; maxUploadBytes?: number; storage?: S; gemini?: GeminiOptions; polls?: PollOptions; trustProxy?: boolean; redisUrl?: string | null; ownHosts?: string[]; signIn?: SignInOptions | null; mailer?: Mailer | null } = {},
 ) {
   const storage = (opts.storage ?? new MemoryStorage()) as S;
   // The view counters use a Redis of their own prefix, so tests never meet one another's keys. Without
@@ -118,7 +120,7 @@ export async function startTestApp<S extends ObjectStorage = MemoryStorage>(
       { provide: SITE_INFO, useValue: { social: { links: [{ network: 'x', url: 'https://x.com/factlens' }] }, contact: { email: 'desk@factlens.example', phone: null, address: null } } },
       { provide: REDIS_CLIENT, useValue: redis }, { provide: VIEWS_OPTIONS, useValue: viewsOptions }, ViewsService, AnalyticsService,
       { provide: PG_POOL, useValue: db.pool }, AuditService, AuthService, AuthorizationService,
-      NewsService, ReadNextService, SearchService, TrendingService, AdsService, AdsPublicService, { provide: ADS_OPTIONS, useValue: { redirectSecret: 'test-ads-redirect-secret-0123456789' } }, SignInService, AccountsService, OwnAccountService, MfaPolicyService, { provide: SIGNIN_OPTIONS, useValue: opts.signIn ?? null }, TaxonomyService, CommentsService, AssignmentsService, SourcesService, InboxService, PollsService, MediaService, CardsService, CardRequestsService,
+      NewsService, ReadNextService, SearchService, TrendingService, AdsService, AdsPublicService, { provide: ADS_OPTIONS, useValue: { redirectSecret: 'test-ads-redirect-secret-0123456789' } }, SignInService, PasswordResetService, { provide: MAILER, useValue: opts.mailer ?? null }, AccountsService, OwnAccountService, MfaPolicyService, { provide: SIGNIN_OPTIONS, useValue: opts.signIn ?? null }, TaxonomyService, CommentsService, AssignmentsService, SourcesService, InboxService, PollsService, MediaService, CardsService, CardRequestsService,
       { provide: POLL_OPTIONS, useValue: opts.polls ?? { secret: 'test-poll-secret-0123456789abcdef0123456789' } },
       { provide: OBJECT_STORAGE, useValue: storage },
       { provide: MEDIA_OPTIONS, useValue: { maxBytes: opts.maxUploadBytes ?? 10 * 1024 * 1024 } },

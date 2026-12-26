@@ -59,7 +59,9 @@ function LinkBox({ invitation, onClose }: { invitation: Invitation; onClose: () 
     <div className="space-y-2 rounded-lg border border-line bg-bg p-3">
       <p className="text-sm font-medium">One-time link (shown only now)</p>
       <input readOnly value={invitation.link} aria-label="One-time link" className={inputClass} onFocus={(e) => e.currentTarget.select()} />
-      <p className="text-xs text-muted">Valid until {formatDateTime(invitation.expiresAt)}. Pass it to the person in a safe way.</p>
+      <p className="text-xs text-muted">
+        Valid until {formatDateTime(invitation.expiresAt)}. {invitation.emailed ? 'It was also emailed to the person.' : 'It was not emailed: pass it to the person in a safe way.'}
+      </p>
       <button type="button" className={buttonClass()} onClick={onClose}>Done</button>
     </div>
   );

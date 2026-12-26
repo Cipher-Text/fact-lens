@@ -2,7 +2,7 @@
 
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { acceptInvitation, BackendError, codeStep, confirmSetup, devSignInStep, passwordStep, recoveryStep } from '@/lib/backend';
+import { acceptInvitation, BackendError, codeStep, confirmPasswordReset, confirmSetup, devSignInStep, passwordStep, recoveryStep, requestPasswordReset } from '@/lib/backend';
 import { clientAddress } from '@/lib/client-address';
 import { getEnv, isSecure } from '@/lib/env';
 import { cookieNames, openSignInFlow, safeReturnTo, sealSession, sealSignInFlow, type SignInFlow } from '@/lib/session';
@@ -15,6 +15,8 @@ async function editorAddress(): Promise<string | null> {
 
 export interface FormState {
   error?: string;
+  /** The reset link was asked for; says nothing about whether the address has an account. */
+  sent?: boolean;
 }
 
 const messageOf = (err: unknown): string => {
@@ -141,4 +143,26 @@ export async function confirmSetupCode(_previous: FormState, formData: FormData)
 export async function finishRecoveryCodes(): Promise<void> {
   await setFlow(null);
   redirect('/sign-in');
+}
+
+/** "Forgot password": asks for a link by email. */
+export async function forgotPassword(_previous: FormState, formData: FormData): Promise<FormState> {
+  try {
+    await requestPasswordReset(String(formData.get('email') ?? '').trim(), await editorAddress());
+  } catch (err) {
+    return { error: messageOf(err) };
+  }
+  return { sent: true };
+}
+
+/** A new password from the emailed link. The token comes from the form, never the URL. */
+export async function resetPassword(_previous: FormState, formData: FormData): Promise<FormState> {
+  const password = String(formData.get('password') ?? '');
+  if (password !== String(formData.get('confirm') ?? '')) return { error: 'The two passwords do not match.' };
+  try {
+    await confirmPasswordReset(String(formData.get('token') ?? ''), password, await editorAddress());
+  } catch (err) {
+    return { error: messageOf(err) };
+  }
+  redirect('/sign-in?reset=done');
 }

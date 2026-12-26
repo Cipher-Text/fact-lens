@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
-  BadRequestException, ConflictException, HttpException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException,
+  BadRequestException, ConflictException, HttpException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import type {
   Account, AccountRoles, AccountStatusChange, AdminPasswordSet, Invitation, InvitationAccepted, InvitationCreate, MfaDisable, MfaEnrolment, MfaPolicy, MfaStatus,
@@ -11,6 +11,7 @@ import type { Pool, PoolClient } from 'pg';
 import { AuditService } from '../audit/audit.service';
 import type { Actor } from '../common/http';
 import { PG_POOL } from '../db/pool';
+import { MAILER, type Mailer } from '../mail/mailer';
 import { withTransaction } from '../db/transaction';
 import { hashPassword, isCommonPassword, verifyPassword } from './credentials';
 import { isLocked, registerFailure } from './lockout';
@@ -36,11 +37,14 @@ type Db = Pool | PoolClient;
  */
 @Injectable()
 export class AccountsService {
+  private readonly logger = new Logger('Accounts');
+
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(SIGNIN_OPTIONS) private readonly options: SignInOptions | null,
     @Inject(MfaPolicyService) private readonly policy: MfaPolicyService,
+    @Inject(MAILER) private readonly mailer: Mailer | null,
   ) {}
 
   /** The roles that exist, by name, for choosing roles when inviting or changing an account. */
@@ -87,7 +91,7 @@ export class AccountsService {
       }, db);
       return { userId, expiresAt: expiry };
     });
-    return { userId: result.userId, expiresAt: result.expiresAt.toISOString(), link: this.linkFor(opts, token) };
+    return this.handOver(opts, result.userId, result.expiresAt, token);
   }
 
   /** A new link for an account, for someone who forgot a password or lost the authenticator app. Earlier links stop working. */
@@ -99,7 +103,26 @@ export class AccountsService {
       await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
       return this.replaceInvitation(db, userId, actor);
     });
-    return { userId, expiresAt: token.expiresAt.toISOString(), link: this.linkFor(opts, token.token) };
+    return this.handOver(opts, userId, token.expiresAt, token.token);
+  }
+
+  /** Emails the link where email is set up. It is returned either way, so it can still be passed on by hand. */
+  private async handOver(opts: SignInOptions, userId: string, expiresAt: Date, token: string): Promise<Invitation> {
+    const link = this.linkFor(opts, token);
+    let emailed = false;
+    if (this.mailer) {
+      try {
+        await this.mailer.send({
+          to: await this.emailOf(userId),
+          subject: 'Set up your Fact Lens newsroom account',
+          text: `An administrator made a setup link for your Fact Lens newsroom account.\n\nOpen it to choose a password:\n${link}\n\nThe link works once, for ${INVITATION_HOURS / 24} days. If you did not expect this, ignore this message.\n`,
+        });
+        emailed = true;
+      } catch (err) {
+        this.logger.warn(`A setup email was not sent: ${err instanceof Error ? err.message : 'unknown error'}`);
+      }
+    }
+    return { userId, expiresAt: expiresAt.toISOString(), link, emailed };
   }
 
   /**
@@ -277,6 +300,7 @@ export class AccountsService {
         await db.query(`UPDATE app_user SET status = 'disabled' WHERE id = $1`, [userId]);
         await db.query('UPDATE auth_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
         await db.query('UPDATE auth_invitation SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
+        await db.query('UPDATE auth_password_reset SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
       } else {
         const factor = await db.query('SELECT 1 FROM mfa_factor WHERE user_id = $1 AND confirmed_at IS NOT NULL', [userId]);
         const needsFactor = (await this.policy.get(db)) === 'required';

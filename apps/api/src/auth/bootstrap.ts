@@ -19,7 +19,7 @@ export async function bootstrapAdmin(pool: Pool, options: SignInOptions, email: 
   const existing = await pool.query(`SELECT 1 FROM user_role WHERE role_key = 'admin' LIMIT 1`);
   if (existing.rows[0]) throw new Error('An administrator already exists. Ask them to invite you from the newsroom.');
   const audit = new AuditService(pool);
-  const accounts = new AccountsService(pool, audit, options, new MfaPolicyService(pool, audit));
+  const accounts = new AccountsService(pool, audit, options, new MfaPolicyService(pool, audit), null);
   const invitation = await accounts.invite(input, {
     principal: { subject: 'bootstrap', roles: [], capabilities: [], mfa: true },
     requestId: 'bootstrap',

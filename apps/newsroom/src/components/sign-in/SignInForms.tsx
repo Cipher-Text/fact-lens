@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState } from 'react';
 import type { DevAccount } from '@fact-lens/contracts';
-import { acceptSetup, confirmSetupCode, devSignIn, signIn, verifyCode, type FormState } from '@/app/sign-in/actions';
+import { acceptSetup, confirmSetupCode, devSignIn, forgotPassword, resetPassword, signIn, verifyCode, type FormState } from '@/app/sign-in/actions';
 import { buttonClass, inputClass } from '@/components/ui';
 
 const initial: FormState = {};
@@ -27,6 +28,51 @@ export function SignInForm({ returnTo }: { returnTo: string }) {
       </label>
       <FormError message={state.error} />
       <button type="submit" disabled={pending} className={buttonClass('primary')}>{pending ? 'Checking…' : 'Continue'}</button>
+      <p className="text-sm"><Link href="/sign-in/forgot" className="underline">Forgot your password?</Link></p>
+    </form>
+  );
+}
+
+/** Asks for a reset link. The confirmation is the same for any address. */
+export function ForgotForm() {
+  const [state, action, pending] = useActionState(forgotPassword, initial);
+  if (state.sent) {
+    return <p role="status" className="text-sm">If that address has an account, a link is on its way. It works once, for an hour. Check the spam folder too.</p>;
+  }
+  return (
+    <form action={action} className="space-y-4">
+      <label className="block space-y-1 text-sm">
+        <span>Email</span>
+        <input name="email" type="email" autoComplete="username" required className={inputClass} />
+      </label>
+      <FormError message={state.error} />
+      <button type="submit" disabled={pending} className={buttonClass('primary')}>{pending ? 'Sending…' : 'Email me a link'}</button>
+    </form>
+  );
+}
+
+/** A new password from the emailed link, whose token is in the fragment (see InviteForm). */
+export function ResetForm() {
+  const [state, action, pending] = useActionState(resetPassword, initial);
+  return (
+    <form action={action} className="space-y-4">
+      <input
+        type="hidden"
+        name="token"
+        ref={(el) => {
+          if (el) el.value = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
+        }}
+      />
+      <label className="block space-y-1 text-sm">
+        <span>New password (at least 12 characters)</span>
+        <input name="password" type="password" autoComplete="new-password" minLength={12} required className={inputClass} />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Type it again</span>
+        <input name="confirm" type="password" autoComplete="new-password" minLength={12} required className={inputClass} />
+      </label>
+      <FormError message={state.error} />
+      <button type="submit" disabled={pending} className={buttonClass('primary')}>{pending ? 'Saving…' : 'Change password'}</button>
     </form>
   );
 }

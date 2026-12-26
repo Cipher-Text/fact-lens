@@ -49,6 +49,8 @@ export function describeActivity(e: Pick<AccountActivity, 'action' | 'bySelf' | 
     case 'auth.session_revoked': return detail ? `Signed out ${detail}` : 'Another sign-in was ended';
     case 'account.invitation_accepted': return 'Set up the account from an invitation';
     case 'account.password_changed': return 'Changed the password';
+    case 'account.password_reset_requested': return 'A password reset link was emailed';
+    case 'account.password_reset': return 'Reset the password from an emailed link';
     case 'account.password_set': return 'An administrator set a new password';
     case 'account.password_change_failed': return 'A password change failed: the current password was wrong';
     case 'account.profile_changed': return 'Changed the display name';
