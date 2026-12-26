@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
 import {
   correctionCreateSchema, editorialCapabilities, leadImageSchema, newsRelatedSchema, localeCodeSchema, revisionCreateSchema, newsCreateSchema,
-  newsFilterSchema, newsListQuerySchema, newsMetaSchema, transitionRequestSchema, translationSaveSchema,
-  type Principal, type NewsCounts, type NewsDetail, type NewsList,
+  newsFilterSchema, newsListQuerySchema, newsMetaSchema, scheduleQuerySchema, transitionRequestSchema, translationSaveSchema,
+  type Principal, type NewsCounts, type NewsDetail, type NewsList, type ScheduleList,
 } from '@fact-lens/contracts';
 import type { FastifyRequest } from 'fastify';
 import { actorOf as actor, parse } from '../common/http';
@@ -24,6 +24,13 @@ export class NewsController {
   @RequireAnyCapability(...editorialCapabilities)
   counts(@Query() query: unknown, @CurrentPrincipal() p: Principal): Promise<NewsCounts> {
     return this.news.counts(parse(newsFilterSchema, query), p.subject);
+  }
+
+  /** The publishing calendar. Declared before `:id` for the same reason as "counts". */
+  @Get('schedules')
+  @RequireAnyCapability(...editorialCapabilities)
+  schedules(@Query() query: unknown): Promise<ScheduleList> {
+    return this.news.schedules(parse(scheduleQuerySchema, query).newsId);
   }
 
   @Get(':id')

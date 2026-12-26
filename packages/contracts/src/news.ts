@@ -109,6 +109,24 @@ export const newsSummaryItemSchema = newsSummarySchema.extend({
 });
 export type NewsSummaryItem = z.infer<typeof newsSummaryItemSchema>;
 
+/** One entry of the publishing calendar: a schedule still to run, or one that failed and was not replaced. */
+export const scheduleEntrySchema = z.object({
+  scheduleId: z.string(),
+  newsId: z.string(),
+  scheduledFor: timestampSchema,
+  /** The headline in each language the news item has, so the keys are also the languages that will publish. */
+  titles: z.record(z.string(), z.string()),
+  /** The display name of who scheduled it, when that is an account here. */
+  scheduledBy: z.string().nullable(),
+  failureReason: z.string().nullable(),
+});
+export type ScheduleEntry = z.infer<typeof scheduleEntrySchema>;
+
+export const scheduleListSchema = z.object({ upcoming: z.array(scheduleEntrySchema), failed: z.array(scheduleEntrySchema) });
+export type ScheduleList = z.infer<typeof scheduleListSchema>;
+
+export const scheduleQuerySchema = z.object({ newsId: z.string().uuid().optional() }).strict();
+
 /** Numbers for the top of the desk queue. */
 export const newsCountsSchema = z.object({
   byStatus: z.record(z.string(), z.number().int().nonnegative()),

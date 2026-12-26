@@ -129,6 +129,26 @@ describe.skipIf(!adminUrl)('internal scheduled publish (database)', () => {
     expect(await outbox(a.id)).toEqual(['news.schedule_failed']);
   });
 
+  it('lists waiting and failed schedules for the calendar, and drops a failure once the item is scheduled again', async () => {
+    const calendar = async (newsId: string) => (await t.call({ method: 'GET', url: `/news/schedules?newsId=${newsId}`, roles: ['reporter'] })).body;
+    const a = await scheduled('on-the-calendar', false);
+    expect(await calendar(a.id)).toMatchObject({ upcoming: [{ scheduleId: a.scheduleId, newsId: a.id, titles: { en: 'on-the-calendar' }, failureReason: null }], failed: [] });
+
+    // Made by an account that holds no publish right, so publishing it now fails.
+    const nobody = (await t.db.pool.query(
+      `INSERT INTO app_user (email, display_name, password_hash, status) VALUES ('nobody@example.org', 'Former Editor', 'not-verified-in-this-test', 'active') RETURNING id`)).rows[0].id as string;
+    await t.db.pool.query(`UPDATE publishing_schedule SET scheduled_for = now() - interval '1 minute', created_by = $2 WHERE id = $1`, [a.scheduleId, nobody]);
+    expect((await publish(a.scheduleId)).json()).toMatchObject({ result: 'failed' });
+    const failed = await calendar(a.id);
+    expect(failed.upcoming).toEqual([]);
+    expect(failed.failed).toMatchObject([{ scheduleId: a.scheduleId, failureReason: expect.any(String), scheduledBy: 'Former Editor' }]);
+
+    const when = new Date(Date.now() + 7200_000).toISOString();
+    expect((await move(a.id, 'SCHEDULED', ['managing_editor'], { schedule: { scheduledFor: when, timeZone: 'Asia/Dhaka' } })).status).toBe(201);
+    expect(await calendar(a.id)).toMatchObject({ upcoming: [{ scheduledFor: when }], failed: [] });
+    expect((await t.call({ method: 'GET', url: '/news/schedules', roles: ['analyst'] })).status).toBe(403);
+  });
+
   it('skips a cancelled schedule and a news item that is no longer scheduled', async () => {
     const a = await scheduled('changed-mind');
     expect((await move(a.id, 'READY', ['managing_editor'])).status).toBe(201);

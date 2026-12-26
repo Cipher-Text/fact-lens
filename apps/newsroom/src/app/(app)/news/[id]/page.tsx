@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import {
   assignmentSchema, attachedSourceSchema, categorySchema, commentSchema, taxonomyRegionSchema, contributorSchema, deskSchema, localeSchema,
-  newsDetailSchema, newsPerformanceDetailSchema, timelineEntrySchema, generatedCardListItemSchema,
+  newsDetailSchema, newsPerformanceDetailSchema, scheduleListSchema, timelineEntrySchema, generatedCardListItemSchema,
 } from '@fact-lens/contracts';
 import { RichBody } from '@/components/RichBody';
 import { CommentBox, CorrectionForm, MetaForm, NewPersonForm, ReviseForm, ResolveButton, NewsRegionPicker, NewsTagPicker, TransitionPanel, TranslationEditor } from '@/components';
@@ -74,6 +74,10 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
   const performance = can(principal, 'analytics.read') && news.publishedAt
     ? await api(`/analytics/news/${id}`, newsPerformanceDetailSchema, { returnTo: here }).catch(() => null)
     : null;
+  // Only a READY or SCHEDULED item can have a waiting or failed schedule. A failure here must not break the page.
+  const schedules = news.status === 'SCHEDULED' || news.status === 'READY'
+    ? await api(`/news/schedules?newsId=${id}`, scheduleListSchema, { returnTo: here }).catch(() => null)
+    : null;
   const views = performance?.locales.reduce((sum, l) => sum + l.allTime, 0);
   const heading = pickTitle(Object.fromEntries(translations.map((t) => [t.locale, t.title])));
   const canEdit = can(principal, 'news.edit') && editable && news.status !== 'ARCHIVED';
@@ -108,6 +112,14 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
         </div>
         <h1 className="mt-1.5 text-xl font-semibold leading-snug lg:line-clamp-2" lang={heading?.locale}>{heading?.text ?? 'Untitled'}</h1>
         <p className="text-sm text-muted">Revision opened {formatDateTime(revision.createdAt)} · last changed by {nameOf(revision.changedBy)}</p>
+        {schedules?.upcoming.map((s) => (
+          <p key={s.scheduleId} className="mt-1 text-sm"><span className="font-medium">Publishes:</span> {formatDateTime(s.scheduledFor)} · <Link href="/calendar" className="underline">Calendar</Link></p>
+        ))}
+        {schedules?.failed.map((s) => (
+          <p key={s.scheduleId} role="alert" className="mt-1 text-sm text-danger lg:line-clamp-2" title={s.failureReason ?? undefined}>
+            <span className="font-medium">Scheduled publish failed ({formatDateTime(s.scheduledFor)}):</span> {s.failureReason}
+          </p>
+        ))}
         {note ? <p className="mt-1 text-sm lg:line-clamp-2" title={note.text}><span className="font-medium">{note.label}:</span> {note.text}</p> : null}
       </StickyHeader>
 

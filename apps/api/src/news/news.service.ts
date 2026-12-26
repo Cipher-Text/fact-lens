@@ -6,7 +6,7 @@ import {
   bodyMediaAssetIds, defaultWorkflowPolicy, parseConfigValue, socialNetworks,
   type AvailableTransition, type Capability, type NewsFormat, type CorrectionCreate, type Principal, type PublicNews, type RevisionCreate, type NewsCreate, type NewsDetail,
   type NewsCounts, type NewsFilter, type NewsList, type NewsListQuery, type NewsMeta, type NewsStatus, type TransitionRequest,
-  type ScheduledPublishResult, type TimelineEntry, type TranslationSave, type WorkflowPolicy,
+  type ScheduledPublishResult, type ScheduleEntry, type ScheduleList, type TimelineEntry, type TranslationSave, type WorkflowPolicy,
 } from '@fact-lens/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { AuditService } from '../audit/audit.service';
@@ -182,6 +182,39 @@ export class NewsService {
     return {
       items: page.map((r) => ({ ...toNews(r), titles: r.titles, scheduledFor: r.scheduled_for ? r.scheduled_for.toISOString() : null })),
       nextCursor: last ? Buffer.from(JSON.stringify([last.cursor_at, last.id])).toString('base64url') : null,
+    };
+  }
+
+  /**
+   * What is waiting to publish, soonest first, and what failed, newest first. A failure stays listed while it is the
+   * item's last schedule and the item is still back at READY, so publishing or scheduling it again clears it.
+   */
+  async schedules(newsId?: string): Promise<ScheduleList> {
+    const { rows } = await this.pool.query<{
+      id: string; news_id: string; status: string; scheduled_for: Date; last_error: string | null; scheduled_by: string | null;
+      titles: Record<string, string>;
+    }>(
+      `SELECT p.id, p.news_id, p.status, p.scheduled_for, p.last_error, u.display_name AS scheduled_by,
+              COALESCE((SELECT jsonb_object_agg(st.locale, st.title) FROM news_translation st
+                         WHERE st.revision_id = (SELECT id FROM news_revision WHERE news_id = n.id ORDER BY revision_no DESC LIMIT 1)),
+                       '{}'::jsonb) AS titles
+         FROM publishing_schedule p
+         JOIN news n ON n.id = p.news_id
+         LEFT JOIN app_user u ON u.id::text = p.created_by
+        WHERE ($1::uuid IS NULL OR p.news_id = $1)
+          AND ((p.status = 'pending' AND n.status = 'SCHEDULED')
+            OR (p.status = 'failed' AND n.status = 'READY'
+                AND NOT EXISTS (SELECT 1 FROM publishing_schedule later WHERE later.news_id = p.news_id AND later.created_at > p.created_at)))
+        ORDER BY p.scheduled_for, p.id`,
+      [newsId ?? null],
+    );
+    const entry = (r: (typeof rows)[number]): ScheduleEntry => ({
+      scheduleId: r.id, newsId: r.news_id, scheduledFor: r.scheduled_for.toISOString(), titles: r.titles,
+      scheduledBy: r.scheduled_by, failureReason: r.status === 'failed' ? r.last_error : null,
+    });
+    return {
+      upcoming: rows.filter((r) => r.status === 'pending').map(entry),
+      failed: rows.filter((r) => r.status === 'failed').reverse().map(entry),
     };
   }
 
