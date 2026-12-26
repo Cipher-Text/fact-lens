@@ -49,7 +49,7 @@ Columns: **API** (`apps/api`), **Worker** (`apps/worker`), **Newsroom** (`apps/n
 | `GEMINI_MODEL` | default | — | — | — | `gemini-2.5-flash` |
 | `TRUST_PROXY` | opt | — | — | — | `true` only behind the one proxy that appends `X-Forwarded-For` |
 | `PUBLIC_SITE_HOSTS` | opt | — | — | — | the site's host names |
-| `SITE_SOCIAL_*`, `SITE_CONTACT_*` | opt | — | — | — | public social and contact details (https only) |
+| `SITE_SOCIAL_*`, `SITE_CONTACT_*` | opt | — | — | — | public social and contact details (links https only); passed to the API by `deploy/staging/compose.yaml` |
 | `LOG_LEVEL` | default | default | — | — | `info` |
 | `OIDC_*` (issuer, audience, JWKS, roles claim, MFA) | opt | — | — | — | external provider, not used by the default setup |
 | `WORKER_HEALTH_HOST`, `WORKER_HEALTH_PORT` | — | default | — | — | `127.0.0.1` (the image's HEALTHCHECK runs inside the container), `4100` |
