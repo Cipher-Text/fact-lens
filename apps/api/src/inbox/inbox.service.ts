@@ -120,16 +120,21 @@ export class InboxService {
   // ------------------------------------------------------------------ inbox
 
   async list(q: InboxQuery): Promise<InboxList> {
+    // The search is for the words as typed: %, _ and \ are not wildcards.
+    const like = q.q ? `%${q.q.replace(/[\\%_]/g, '\\$&')}%` : null;
+    const where = `i.status = $1 AND ($2::uuid IS NULL OR i.feed_id = $2) AND ($3::text IS NULL OR i.title ILIKE $3 OR i.summary ILIKE $3)`;
+    const match = [q.status, q.feedId ?? null, like];
     const { rows } = await this.pool.query<ItemRow>(
-      `${ITEM_SELECT} WHERE i.status = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)
-        ORDER BY i.published_at DESC NULLS LAST, i.retrieved_at DESC, i.id LIMIT $3`,
-      [q.status, q.feedId ?? null, q.limit],
+      `${ITEM_SELECT} WHERE ${where} ORDER BY i.published_at DESC NULLS LAST, i.retrieved_at DESC, i.id LIMIT $4 OFFSET $5`,
+      [...match, q.limit, q.offset],
     );
+    const total = await this.pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM inbox_item i WHERE ${where}`, match);
+    const flag = await this.pool.query<{ enabled: boolean }>(`SELECT enabled FROM feature_flag WHERE key = 'ingestion.rss'`);
     const counts = await this.pool.query<{ status: InboxItem['status']; n: number }>(
       'SELECT status, count(*)::int AS n FROM inbox_item GROUP BY status');
     const byStatus = Object.fromEntries(inboxStatuses.map((s) => [s, 0])) as Record<InboxItem['status'], number>;
     for (const r of counts.rows) byStatus[r.status] = r.n;
-    return { items: rows.map(toItem), counts: byStatus };
+    return { items: rows.map(toItem), counts: byStatus, total: total.rows[0]!.n, fetching: flag.rows[0]?.enabled ?? false };
   }
 
   async get(id: string): Promise<InboxItem> {

@@ -1,12 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import type { Feed, InboxItem } from '@fact-lens/contracts';
+import type { Feed } from '@fact-lens/contracts';
 import { announce } from '@/lib/announce';
 import { bff } from '@/lib/client';
-import { formatDateTime, relativeTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { submitWith } from '@/lib/form';
 import { Badge, buttonClass, Field, inputClass, Notice } from './ui';
 import { useConfirm } from './Confirm';
@@ -32,55 +31,6 @@ function useCommand() {
     });
   };
   return { error, pending, run };
-}
-
-const hostOf = (url: string | null) => {
-  try {
-    return url ? new URL(url).host : null;
-  } catch {
-    return null;
-  }
-};
-
-/** One item in the inbox: the headline links to the original, and an editor can make a news item from it or put it aside. */
-export function InboxRow({ item, canEdit }: { item: InboxItem; canEdit: boolean }) {
-  const { error, pending, run } = useCommand();
-  const host = hostOf(item.url);
-  return (
-    <li className="rounded-lg border border-line bg-panel p-3">
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
-          {item.url ? (
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{item.title}</a>
-          ) : (
-            <span className="font-medium">{item.title}</span>
-          )}
-          <p className="mt-0.5 text-xs text-muted">
-            {item.feedName}{host ? ` · ${host}` : ''} · {item.publishedAt ? relativeTime(item.publishedAt) : `fetched ${relativeTime(item.retrievedAt)}`}
-          </p>
-          {item.summary ? <p className="mt-1 text-sm text-muted">{item.summary}</p> : null}
-        </div>
-        {item.status === 'duplicate' ? <Badge tone="warn">Duplicate</Badge> : null}
-        {item.status === 'rejected' ? <Badge>Put aside</Badge> : null}
-        {item.status === 'used' ? <Badge tone="good">Used</Badge> : null}
-      </div>
-      {canEdit ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {item.status === 'new' || item.status === 'duplicate' ? (
-            <>
-              <Link href={`/news/new?fromInbox=${item.id}`} className={buttonClass('primary')}>Create news item</Link>
-              <button type="button" disabled={pending} onClick={() => run('PUT', `inbox/${item.id}`, { status: 'rejected' })} className={buttonClass()}>Put aside</button>
-            </>
-          ) : null}
-          {item.status === 'rejected' ? (
-            <button type="button" disabled={pending} onClick={() => run('PUT', `inbox/${item.id}`, { status: 'new' })} className={buttonClass()}>Bring back</button>
-          ) : null}
-          {item.status === 'used' && item.newsId ? <Link href={`/news/${item.newsId}`} className={buttonClass()}>Open the news item</Link> : null}
-        </div>
-      ) : null}
-      {error ? <div className="mt-2"><Notice kind="error" message={error.message} issues={error.issues} /></div> : null}
-    </li>
-  );
 }
 
 const statusBadge = (f: Feed) =>

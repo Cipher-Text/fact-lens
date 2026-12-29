@@ -52,6 +52,18 @@ describe.skipIf(!adminUrl)('source inbox (database)', () => {
     expect(feed).toMatchObject({ lastStatus: 'ok', lastError: null, newCount: 2 });
   });
 
+  it('searches and pages the inbox, and says whether fetching is on', async () => {
+    const found = await inbox('new&q=flood');
+    expect(found.items.map((i: any) => i.title)).toEqual(['Flood hits Feni']);
+    expect(found).toMatchObject({ total: 1, fetching: false });
+    expect(found.counts.new).toBe(2);
+    expect((await inbox('new&q=%25')).total).toBe(0);
+    const first = await inbox('new&limit=1');
+    const second = await inbox('new&limit=1&offset=1');
+    expect(first.total).toBe(2);
+    expect(first.items[0].id).not.toBe(second.items[0].id);
+  });
+
   it('records a failed fetch on the feed without touching its items', async () => {
     expect((await ingest(feedId, { status: 'error', error: 'Timed out' })).statusCode).toBe(200);
     const feed = (await t.call({ method: 'GET', url: '/feeds', roles: ['reporter'] })).body.find((f: any) => f.id === feedId);

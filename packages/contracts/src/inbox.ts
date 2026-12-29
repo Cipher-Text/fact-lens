@@ -54,6 +54,9 @@ export type InboxItem = z.infer<typeof inboxItemSchema>;
 export const inboxQuerySchema = z.object({
   status: z.enum(inboxStatuses).default('new'),
   feedId: idSchema.optional(),
+  /** Words to find in the headline or summary. */
+  q: z.string().trim().max(200).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export type InboxQuery = z.infer<typeof inboxQuerySchema>;
@@ -62,6 +65,10 @@ export const inboxListSchema = z.object({
   items: z.array(inboxItemSchema),
   /** Items for each status, for the tabs. */
   counts: z.record(z.enum(inboxStatuses), z.number().int().nonnegative()),
+  /** Items that match this status, feed and search: more may be waiting than `items` holds. */
+  total: z.number().int().nonnegative(),
+  /** Whether feeds are being fetched at all (the `ingestion.rss` flag). */
+  fetching: z.boolean(),
 });
 export type InboxList = z.infer<typeof inboxListSchema>;
 
