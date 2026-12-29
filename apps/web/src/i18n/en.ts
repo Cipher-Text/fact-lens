@@ -134,16 +134,21 @@ export const en: Dictionary = {
   ads: {
     label: "Advertisement",
   },
-  // The minimum footer (spacing-layout-system.md 7.4, DR-59). Working labels (U-30).
+  // Footer (component-system.md C-21, DR-502, DR-508). siteNav is the title of the third group;
+  // the other group titles and links use header, analysisOpinion, categories and regions.
   footer: {
     label: "Footer",
     siteNav: "About the site",
     social: "Fact Lens on social media",
     about: "About",
-    contact: "Contact",
+    team: "Editorial team",
+    standards: "Editorial standards",
     corrections: "Corrections",
+    contact: "Contact",
+    advertise: "Advertise",
     privacy: "Privacy",
     terms: "Terms",
+    accessibility: "Accessibility",
     copyright: "© {year} {name}. All rights reserved.",
     // The text name of each icon link, for screen readers.
     facebook: "Facebook",

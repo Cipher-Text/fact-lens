@@ -15,6 +15,11 @@
   --color-meta: var(--ink-muted);
   /* PageTitle band (C-43): surface in light and dark (DR-424, DR-425). */
   --color-page-title-band: var(--surface);
+  /* Footer (C-21, DR-506, DR-507): each points at a color token; .dark changes them. */
+  --color-footer: var(--brand);
+  --color-footer-ink: var(--on-interactive);
+  --color-footer-muted: var(--accent-soft);
+  --color-footer-hover: var(--accent-soft);
 
   /* LeadStory panel padding at the start side: 0 on narrow (text lines up with the image
      edge), the panel padding from 600px. C-01 gives the values; Section 6 has no token
@@ -50,6 +55,19 @@
 .dark {
   --color-bar: var(--interactive);
   --color-page-title-band: var(--surface);
+  --color-footer: var(--surface-elevated);
+  --color-footer-ink: var(--ink);
+  --color-footer-muted: var(--ink-muted);
+  --color-footer-hover: var(--interactive-hover);
+}
+
+/* Footer (C-21, DR-507): focus and selection on its own ground */
+[data-footer] :focus-visible {
+  outline-color: var(--color-footer-ink);
+}
+[data-footer] ::selection {
+  background: var(--color-footer-ink);
+  color: var(--color-footer);
 }
 
 /* Divider (C-22, DR-351), component-system Section 6: --divider-rule, the rule weight of
@@ -726,4 +744,110 @@
 input[type="radio"] {
   appearance: none;
   border-radius: 0;
+}
+
+/* The columns of the Footer groups from 600 to 1023 (C-21, Layout): the first list, the second
+   list, and the right part, which is as wide as its widest content. From 768 the first list is
+   148px in both rows. From 1024 the groups are a flex row. */
+@utility footer-groups {
+  @media (min-width: 37.5rem) {
+    grid-template-columns: max-content 1fr auto;
+  }
+  @media (min-width: 48rem) {
+    grid-template-columns: --spacing(37) 1fr auto;
+  }
+}
+
+/* The list of the site pages, one ul in reading order that the grid cuts (LAY-14): 5 and 4;
+   3, 3 and 3 on the columns of footer-groups from 600 to 1023, the third list with the inset of
+   the right part; 5 and 4 again from 1024. */
+@utility footer-site-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  @media (min-width: 37.5rem) and (width < 64rem) {
+    grid-template-columns: subgrid;
+    grid-template-rows: repeat(3, auto);
+    & > li:nth-child(n + 7) {
+      padding-inline-start: --spacing(2);
+    }
+  }
+  @media (min-width: 48rem) and (width < 64rem) {
+    & > li:nth-child(n + 7) {
+      padding-inline-start: --spacing(6);
+    }
+  }
+  @media (min-width: 64rem) {
+    grid-template-columns: auto auto;
+  }
+}
+
+/* The Footer globe (C-21; sizes tajmin, 25 Dec 2026: "B: cap at 1600 and smaller"). The sizes
+   are set at 390, 1440 and 1600 and grow evenly between them with the width of the Footer, so
+   100cqi is the Footer (the @container). Radius 330px, 780px, 870px; the height that shows
+   310px, 480px, 520px. The second clamp is the growth from 1440 to 1600.
+   --space-footer-globe: from the bottom of the copyright line to the top of the globe, 32px.
+   From 1280 the globe goes up between the groups: -62px until 1440, then evenly to -56px at
+   1600.
+   --footer-globe-mask and --footer-globe-mask-ratio: the still picture of the tier and its
+   width over the radius, as scripts/footer-globe/still.mjs prints it. */
+:root {
+  --footer-globe-radius: calc(
+    clamp(20.625rem, 10.1786rem + 42.8571cqi, 48.75rem) +
+      clamp(0rem, 56.25cqi - 50.625rem, 5.625rem)
+  );
+  --footer-globe-height: calc(
+    clamp(19.375rem, 15.4286rem + 16.1905cqi, 30rem) +
+      clamp(0rem, 25cqi - 22.5rem, 2.5rem)
+  );
+  --space-footer-globe: 2rem;
+  --footer-globe-mask: url("/footer/globe-base.svg");
+  --footer-globe-mask-ratio: 1.4424;
+}
+@media (min-width: 37.5rem) {
+  :root {
+    --footer-globe-mask: url("/footer/globe-sm.svg");
+    --footer-globe-mask-ratio: 1.7114;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --footer-globe-mask: url("/footer/globe-lg.svg");
+    --footer-globe-mask-ratio: 1.8124;
+  }
+}
+@media (min-width: 80rem) {
+  :root {
+    --space-footer-globe: clamp(-3.875rem, 3.75cqi - 7.25rem, -3.5rem);
+    --footer-globe-mask: url("/footer/globe-xl.svg");
+    --footer-globe-mask-ratio: 1.8615;
+  }
+}
+
+/* The turn of the globe to a region, and the tilt back (C-21, Motion; tajmin, 25 Dec 2026). It
+   is longer than --duration-slide, for the globe only. */
+:root {
+  --duration-globe-turn: 900ms;
+}
+
+/* The still globe: the picture is a mask, so its color is --color-footer-muted in both themes
+   (COL-03) and it shows with no JavaScript. While the moving globe shows, FooterGlobe sets
+   data-globe="live": the picture goes, but its size stays, because FooterGlobe reads the radius
+   from it. */
+@utility footer-globe {
+  height: var(--footer-globe-height);
+  background: var(--color-footer-muted);
+  mask: var(--footer-globe-mask) top /
+    calc(var(--footer-globe-radius) * var(--footer-globe-mask-ratio)) auto
+    no-repeat;
+  &[data-globe="live"] {
+    mask-image: none;
+    background: none;
+  }
+}
+
+/* The room for the globe below the copyright line, so that nothing moves when it loads. */
+@utility footer-globe-room {
+  padding-bottom: calc(var(--footer-globe-height) + var(--space-footer-globe));
 }

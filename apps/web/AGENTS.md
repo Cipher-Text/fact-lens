@@ -1,6 +1,6 @@
 # Fact Lens Frontend: Agent Instructions
 
-Version 1.11 · 30 October 2026 · For the production frontend (M2). No sprints or tickets
+Version 1.12 · 25 December 2026 · For the production frontend (M2). No sprints or tickets
 
 These instructions are for every coding agent (Claude Code, Codex, Cursor and others) and for human developers. Read all of this file before you change code.
 
@@ -152,7 +152,7 @@ Before you do one of the things in `agent-contract.md` Section 8 ("If you are ab
 
 ## 8. Gaps in the design system
 
-There is no elevation: no shadows (`COL-15`, `DR-202`). The system defines the homepage and the article page (`component-system.md` C-27 to C-42, `spacing-layout-system.md` Section 7A). Other pages are defined per page, from the brief and the progress file. The footer is provisional (`DR-193`). `component-system.md` Section 8 lists the open items and what to do now.
+There is no elevation: no shadows (`COL-15`, `DR-202`). The system defines the homepage and the article page (`component-system.md` C-27 to C-42, `spacing-layout-system.md` Section 7A). Other pages are defined per page, from the brief and the progress file. `component-system.md` Section 8 lists the open items and what to do now.
 
 For a gap:
 
