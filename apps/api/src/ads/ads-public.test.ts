@@ -7,7 +7,7 @@ import { makeImage } from '../media/test-images';
 
 const SECRET = 'test-ads-redirect-secret-0123456789';
 const ad = (over: Partial<AdCandidate> = {}): AdCandidate => ({
-  id: 'a1', mediaAssetId: 'm1', title: 'x', openInNewTab: true, weight: 1, deviceTarget: 'all', locale: null, categoryIds: [], ...over,
+  id: 'a1', mediaAssetId: 'm1', title: 'x', openInNewTab: true, weight: 1, priority: 0, deviceTarget: 'all', locale: null, categoryIds: [], ...over,
 });
 const ctx = { device: 'mobile' as const, locale: 'en', categoryId: null };
 
@@ -35,6 +35,10 @@ describe('ad selection rules (pure, G4)', () => {
     expect(chooseAd([heavy, light], ctx, () => 0.99)).toBe(light);
     expect(chooseAd([ad({ deviceTarget: 'desktop' })], ctx)).toBeNull();
     expect(chooseAd([], ctx)).toBeNull();
+    // A higher priority takes the slot, whatever the weights; an ad that does not match cannot hold others back.
+    const first = ad({ id: 'first', priority: 5 });
+    expect(chooseAd([heavy, first], ctx, () => 0)).toBe(first);
+    expect(chooseAd([heavy, ad({ priority: 9, deviceTarget: 'desktop' })], { ...ctx, device: 'mobile' }, () => 0)).toBe(heavy);
   });
 });
 

@@ -165,4 +165,21 @@ describe("AdSlot", () => {
     expect(container.querySelectorAll("[data-ad-live]")).toHaveLength(1);
     expect(container.querySelectorAll("[data-ad-slot]")).toHaveLength(2);
   });
+
+  it("never shows the sample ad where the site has an API (ADR-084)", async () => {
+    vi.stubEnv("FACTLENS_API_URL", "http://api.test");
+    apiGet.mockResolvedValue({ ad: null });
+    const { container } = await renderSlot({ variant: "top", lang: "en", strings: en.ads });
+    expect(container).toBeEmptyDOMElement();
+    vi.unstubAllEnvs();
+  });
+
+  it("shows the sample ad in development, so the slots can be seen", async () => {
+    vi.stubEnv("FACTLENS_API_URL", "http://api.test");
+    vi.stubEnv("NODE_ENV", "development");
+    apiGet.mockResolvedValue({ ad: null });
+    const { container } = await renderSlot({ variant: "top", lang: "en", strings: en.ads });
+    expect(container.querySelector("img")).toHaveAttribute("src", "/mock/ad-320x100.svg");
+    vi.unstubAllEnvs();
+  });
 });

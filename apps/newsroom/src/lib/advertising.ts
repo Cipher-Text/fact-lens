@@ -56,16 +56,75 @@ export const adViewSchema = z.object({
 });
 export type AdView = z.infer<typeof adViewSchema>;
 
-/** The image picker only offers images the API will accept for a booking: ready, and cleared for the web. */
+/**
+ * The image picker offers images that can be shown in a slot: ready, cleared for the web, rights not expired, and with
+ * the wide copy the public site asks for (a generated social card has no such copy, and would draw a broken picture).
+ */
 export interface BookableImage {
   id: string;
   label: string;
+  size: string | null;
 }
 
-export function bookableImages(items: Array<{ id: string; originalFilename: string | null; processingState: string; permittedChannels: string[] }>): BookableImage[] {
+interface LibraryImage {
+  id: string;
+  originalFilename: string | null;
+  processingState: string;
+  permittedChannels: string[];
+  width: number | null;
+  height: number | null;
+  rightsExpiresAt: string | null;
+  variants: Array<{ name: string }>;
+}
+
+export function bookableImages(items: LibraryImage[], now: number = Date.now()): BookableImage[] {
   return items
     .filter((m) => m.processingState === 'ready' && m.permittedChannels.includes('web'))
-    .map((m) => ({ id: m.id, label: m.originalFilename ?? m.id }));
+    .filter((m) => !m.rightsExpiresAt || Date.parse(m.rightsExpiresAt) > now)
+    .filter((m) => m.variants.some((v) => v.name === 'hero'))
+    .map((m) => {
+      const size = m.width && m.height ? `${m.width}×${m.height}` : null;
+      return { id: m.id, label: m.originalFilename ?? 'Untitled image', size };
+    });
+}
+
+/** The box each slot reserves on the public site (AdSlot.tsx in apps/web), so artwork can be made to fit. */
+export const slotSizes: Record<string, string> = {
+  'ad-top': 'Desktop 970×250 · tablet 728×90 · phone 320×100',
+  'ad-band': 'Desktop 970×250 · tablet 728×90 · phone 300×250',
+  'ad-inset': 'Wide desktop 728×90 · otherwise 300×250',
+  'ad-rail': '300×600 · desktop only (hidden below 1024 wide)',
+};
+
+export interface AdState {
+  label: 'Live' | 'Scheduled' | 'Ended' | 'Off' | 'Blocked';
+  why: string | null;
+  tone: 'good' | 'info' | 'neutral' | 'bad';
+}
+
+/** A campaign's state from its status and dates, as the API judges it when it chooses an ad (ADR-083). */
+export function campaignState(campaign: CampaignView, now: number = Date.now()): AdState {
+  if (campaign.status === 'draft') return { label: 'Off', why: 'Campaign is a draft', tone: 'neutral' };
+  if (campaign.status === 'paused') return { label: 'Off', why: 'Campaign is paused', tone: 'neutral' };
+  if (campaign.status === 'ended' || (campaign.endAt && Date.parse(campaign.endAt) <= now)) {
+    return { label: 'Ended', why: null, tone: 'neutral' };
+  }
+  if (campaign.startAt && Date.parse(campaign.startAt) > now) return { label: 'Scheduled', why: null, tone: 'info' };
+  return { label: 'Live', why: null, tone: 'good' };
+}
+
+/** Whether readers can be shown this ad, and if not, the first thing to change. The site's switches are not included. */
+export function adState(
+  ad: AdView, campaigns: CampaignView[], advertisers: AdvertiserView[], images: BookableImage[], now: number = Date.now(),
+): AdState {
+  if (!ad.active) return { label: 'Off', why: 'Ad is switched off', tone: 'neutral' };
+  const campaign = campaigns.find((c) => c.id === ad.campaignId);
+  if (!campaign) return { label: 'Blocked', why: 'Campaign is missing', tone: 'bad' };
+  if (advertisers.find((a) => a.id === campaign.advertiserId)?.status !== 'active') {
+    return { label: 'Blocked', why: 'Advertiser is archived', tone: 'bad' };
+  }
+  if (!images.some((i) => i.id === ad.mediaAssetId)) return { label: 'Blocked', why: 'Image is no longer cleared for the web', tone: 'bad' };
+  return campaignState(campaign, now);
 }
 
 /** A datetime-local value (no zone) to an ISO instant, or null when empty. */

@@ -57,7 +57,7 @@ export const categories = [
 export const configuration: ReadonlyArray<{ key: string; scope: string; value: unknown }> = [
   { key: 'workflow.transition_policy', scope: 'global', value: defaultWorkflowPolicy },
   // Advertising click links last this long (ADR-070). Editable; read by the redirect on each click.
-  { key: 'ads.redirect_ttl_minutes', scope: 'global', value: 10 },
+  { key: 'ads.redirect_ttl_minutes', scope: 'global', value: 1440 },
   { key: 'reading.words_per_minute', scope: 'global', value: { en: 230, 'bn-BD': 170 } },
   // The sign-in limit as it was enforced in code (20 a minute). Two requests make one sign-in with an authenticator,
   // so a stricter seed would lock out an editor who mistypes once. Any change must stay within the floor (contracts).

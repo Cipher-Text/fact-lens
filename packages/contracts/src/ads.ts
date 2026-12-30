@@ -158,5 +158,8 @@ export const adInputSchema = z
   });
 export type AdInput = z.infer<typeof adInputSchema>;
 
-/** The configuration value for the redirect link lifetime, in minutes (ADR-070). */
-export const redirectTtlMinutesSchema = z.number().int().min(1).max(60);
+/**
+ * The configuration value for the redirect link lifetime, in minutes (ADR-070, ADR-084). A link is made when the page
+ * is drawn and followed when the reader gets to the ad, which can be long after.
+ */
+export const redirectTtlMinutesSchema = z.number().int().min(1).max(1440);

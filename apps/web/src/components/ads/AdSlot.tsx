@@ -2,7 +2,7 @@ import { adSelectionSchema, type AdSelection } from "@fact-lens/contracts";
 
 import { getAd, type AdSlotId, type Lang } from "@/content";
 import type { Dictionary } from "@/i18n";
-import { apiGet, apiLocale } from "@/lib/api/client";
+import { apiBase, apiGet, apiLocale } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 export type AdSlotVariant = "top" | "band" | "inset" | "rail" | "inline";
@@ -86,7 +86,7 @@ type Device = "desktop" | "mobile";
 
 /**
  * The ad the API picks for this placement (ADR-070), or null. Any failure (no API, flag off, no live ad) gives null,
- * so the placeholder shows, as it did before the ads module existed.
+ * and the slot then shows what `empty` gives.
  */
 async function liveAd(
   slot: AdSlotId,
@@ -149,7 +149,7 @@ function LiveAd({
 /**
  * The page is built on the server and may be cached, so it cannot know the reader's device. It asks for the ad of
  * each device and shows the one that fits the width: from `md` (768) the desktop ad, below it the mobile ad. When both
- * are the same ad (the usual case, an ad for everyone) it is drawn once. A device with no live ad shows the placeholder.
+ * are the same ad (the usual case, an ad for everyone) it is drawn once. A device with no live ad gets no slot.
  */
 export async function AdSlot({ variant, lang, strings, category }: AdSlotProps) {
   const { slot } = tiers[variant];
@@ -157,7 +157,11 @@ export async function AdSlot({ variant, lang, strings, category }: AdSlotProps) 
     liveAd(slot, lang, "desktop", category),
     liveAd(slot, lang, "mobile", category),
   ]);
-  if (!desktop && !mobile) return AdSlotPlaceholder({ variant, lang, strings });
+  // Readers never see the sample ad (ADR-084). It stands in where the site runs with no API, and in development, so
+  // that the slots can be seen before an ad is booked.
+  const sample = !apiBase() || process.env.NODE_ENV === "development";
+  const empty = sample ? AdSlotPlaceholder({ variant, lang, strings }) : null;
+  if (!desktop && !mobile) return empty;
   const eager = variant === "top";
   if (desktop && mobile && desktop.id === mobile.id) {
     return <LiveAd ad={desktop} variant={variant} strings={strings} eager={eager} />;
@@ -168,14 +172,14 @@ export async function AdSlot({ variant, lang, strings, category }: AdSlotProps) 
         {desktop ? (
           <LiveAd ad={desktop} variant={variant} strings={strings} eager={false} />
         ) : (
-          AdSlotPlaceholder({ variant, lang, strings })
+          empty
         )}
       </div>
       <div className="contents md:hidden">
         {mobile ? (
           <LiveAd ad={mobile} variant={variant} strings={strings} eager={false} />
         ) : (
-          AdSlotPlaceholder({ variant, lang, strings })
+          empty
         )}
       </div>
     </>
@@ -184,7 +188,7 @@ export async function AdSlot({ variant, lang, strings, category }: AdSlotProps) 
 
 /**
  * The placeholder: the mock creative for the slot, sized by the tiers. Synchronous, so the page views can be rendered
- * in tests without the API; `AdSlot` falls back to it.
+ * in tests without the API; `AdSlot` falls back to it only there.
  */
 export function AdSlotPlaceholder({ variant, lang, strings }: AdSlotProps) {
   const { slot, sources, fallback } = tiers[variant];

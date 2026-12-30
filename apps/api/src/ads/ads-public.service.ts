@@ -16,7 +16,7 @@ export interface AdsOptions {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DEFAULT_TTL_MINUTES = 10;
+const DEFAULT_TTL_MINUTES = 1440;
 const DEFAULT_CLICK_LIMIT = { limit: 30, windowSeconds: 60 };
 
 /**
@@ -63,7 +63,7 @@ export class AdsPublicService {
     if (!secret) return { ad: null };
 
     const { rows } = await this.pool.query(
-      `SELECT a.id, a.media_asset_id, a.title, a.open_in_new_tab, a.weight, a.device_target, a.locale,
+      `SELECT a.id, a.media_asset_id, a.title, a.open_in_new_tab, a.weight, a.priority, a.device_target, a.locale,
               coalesce((SELECT array_agg(t.category_id::text) FROM ad_category_target t WHERE t.ad_id = a.id), '{}') AS category_ids
          FROM ad a
          JOIN ad_campaign c ON c.id = a.campaign_id
@@ -78,7 +78,7 @@ export class AdsPublicService {
       [placementKey],
     );
     const candidates: AdCandidate[] = rows.map((r) => ({
-      id: r.id, mediaAssetId: r.media_asset_id, title: r.title, openInNewTab: r.open_in_new_tab, weight: r.weight,
+      id: r.id, mediaAssetId: r.media_asset_id, title: r.title, openInNewTab: r.open_in_new_tab, weight: r.weight, priority: r.priority,
       deviceTarget: r.device_target, locale: r.locale, categoryIds: r.category_ids,
     }));
     const chosen = chooseAd(candidates, { ...ctx, categoryId: await this.categoryIdOf(ctx.categoryId) });

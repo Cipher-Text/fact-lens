@@ -31,11 +31,11 @@ describe('advertising contracts (G1)', () => {
     expect(adPlacementInputSchema.safeParse({ name: 'Top', description: null, allowedFormats: ['image'], reason: 'why' }).success).toBe(true);
   });
 
-  it('keeps the link lifetime between 1 and 60 minutes, and makes it editable', () => {
+  it('keeps the link lifetime between a minute and a day, and makes it editable', () => {
     expect(redirectTtlMinutesSchema.safeParse(1).success).toBe(true);
-    expect(redirectTtlMinutesSchema.safeParse(60).success).toBe(true);
+    expect(redirectTtlMinutesSchema.safeParse(1440).success).toBe(true);
     expect(redirectTtlMinutesSchema.safeParse(0).success).toBe(false);
-    expect(redirectTtlMinutesSchema.safeParse(61).success).toBe(false);
+    expect(redirectTtlMinutesSchema.safeParse(1441).success).toBe(false);
     expect(configValueSchema('ads.redirect_ttl_minutes')).toBe(redirectTtlMinutesSchema);
     expect(isEditableConfigKey('ads.redirect_ttl_minutes')).toBe(true);
   });

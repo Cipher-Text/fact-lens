@@ -5,6 +5,7 @@ export interface AdCandidate {
   title: string;
   openInNewTab: boolean;
   weight: number;
+  priority: number;
   deviceTarget: 'all' | 'desktop' | 'mobile';
   locale: string | null;
   categoryIds: string[];
@@ -28,9 +29,14 @@ export function matches(ad: AdCandidate, ctx: SelectionContext): boolean {
   return true;
 }
 
-/** A weighted choice among the ads that match. `random` returns a number in [0, 1). */
+/**
+ * Among the ads that match, only those of the highest priority are in the draw; weight shares the slot between them
+ * (ADR-084). `random` returns a number in [0, 1).
+ */
 export function chooseAd(ads: AdCandidate[], ctx: SelectionContext, random: () => number = Math.random): AdCandidate | null {
-  const eligible = ads.filter((ad) => matches(ad, ctx));
+  const matching = ads.filter((ad) => matches(ad, ctx));
+  const top = Math.max(...matching.map((ad) => ad.priority));
+  const eligible = matching.filter((ad) => ad.priority === top);
   const total = eligible.reduce((sum, ad) => sum + ad.weight, 0);
   if (total === 0) return null;
   let pick = random() * total;
