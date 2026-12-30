@@ -343,4 +343,19 @@ describe.skipIf(!adminUrl || !redisUrl)('view counting, most read and the perfor
     expect(internal.statusCode).toBe(200);
     expect(internal.json()).toEqual({ buckets: 0, skipped: 2, rows: 0 });
   });
+
+  it('gives the headline figures of a period, beside the period before it', async () => {
+    const res = await t.call({ method: 'GET', url: '/analytics/overview?from=2031-03-04&to=2031-03-05' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.perDay.map((d: any) => d.day)).toEqual(['2031-03-04', '2031-03-05']);
+    const total = res.body.perDay.reduce((n: number, d: any) => n + d.views, 0);
+    expect(total).toBeGreaterThan(0);
+    expect(res.body.views).toBe(total);
+    expect(Object.values(res.body.sources as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(total);
+    expect(res.body.read).toBeGreaterThan(0);
+    const next = await t.call({ method: 'GET', url: '/analytics/overview?from=2031-03-06&to=2031-03-07' });
+    expect(next.body).toMatchObject({ views: 0, previousViews: total, read: 0 });
+    expect((await t.call({ method: 'GET', url: '/analytics/overview?category=nothing-here&from=2031-03-04&to=2031-03-05' })).body.views).toBe(0);
+    expect((await t.call({ method: 'GET', url: '/analytics/overview', roles: ['reporter'] })).status).toBe(403);
+  });
 });

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, NotFoundException, Optional, Param, ParseUUIDPipe, Post, Query, Req, Res } from '@nestjs/common';
 import {
-  localeCodeSchema, mostReadQuerySchema, performanceQuerySchema, performanceSummaryQuerySchema, viewBeaconSchema,
-  type MostRead, type NewsPerformanceDetail, type NewsPerformanceList, type PerformanceSummary,
+  localeCodeSchema, mostReadQuerySchema, performanceOverviewQuerySchema, performanceQuerySchema, performanceSummaryQuerySchema, viewBeaconSchema,
+  type MostRead, type NewsPerformanceDetail, type NewsPerformanceList, type PerformanceOverview, type PerformanceSummary,
 } from '@fact-lens/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -58,6 +58,13 @@ export class AnalyticsController {
   @RequireCapability('analytics.read')
   list(@Query() query: unknown): Promise<NewsPerformanceList> {
     return this.analytics.list(parse(performanceQuerySchema, query));
+  }
+
+  /** The headline figures of a period, its views per day and where readers came from. */
+  @Get('overview')
+  @RequireCapability('analytics.read')
+  overview(@Query() query: unknown): Promise<PerformanceOverview> {
+    return this.analytics.overview(parse(performanceOverviewQuerySchema, query));
   }
 
   /** Views and live news per section, region, format, author or language. */

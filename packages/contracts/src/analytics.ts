@@ -104,6 +104,9 @@ export const performanceSummaryQuerySchema = z.object({
   to: day.optional(),
   by: z.enum(performanceGroups).default('category'),
   locale: localeCodeSchema.optional(),
+  category: slugSchema.optional(),
+  region: slugSchema.optional(),
+  format: z.enum(newsFormats).optional(),
 });
 export type PerformanceSummaryQuery = z.infer<typeof performanceSummaryQuerySchema>;
 
@@ -120,6 +123,25 @@ export const performanceSummarySchema = z.object({
   })),
 });
 export type PerformanceSummary = z.infer<typeof performanceSummarySchema>;
+
+/** The headline figures of a period, with the same length of time before it to compare with. */
+export const performanceOverviewQuerySchema = performanceQuerySchema.pick({ from: true, to: true, locale: true, category: true, region: true, format: true });
+export type PerformanceOverviewQuery = z.infer<typeof performanceOverviewQuerySchema>;
+
+export const performanceOverviewSchema = z.object({
+  from: day, to: day,
+  /** Whether views are being counted at all (the `analytics.news_views` flag). */
+  counting: z.boolean(),
+  views: z.number().int(), previousViews: z.number().int(),
+  /** News published in the period. */
+  published: z.number().int(), previousPublished: z.number().int(),
+  /** News with at least one view in the period. */
+  read: z.number().int(),
+  sources: sourceCountsSchema,
+  /** A zero for every day without views. */
+  perDay: z.array(z.object({ day, views: z.number().int() })),
+});
+export type PerformanceOverview = z.infer<typeof performanceOverviewSchema>;
 
 export const newsPerformanceDetailSchema = z.object({
   newsId: idSchema,

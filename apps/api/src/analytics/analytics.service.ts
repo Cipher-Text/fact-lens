@@ -1,5 +1,8 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { NewsPerformanceDetail, NewsPerformanceList, NewsPerformanceRow, PerformanceQuery, PerformanceSummary, PerformanceSummaryQuery } from '@fact-lens/contracts';
+import type {
+  NewsPerformanceDetail, NewsPerformanceList, NewsPerformanceRow, PerformanceOverview, PerformanceOverviewQuery, PerformanceQuery, PerformanceSummary,
+  PerformanceSummaryQuery,
+} from '@fact-lens/contracts';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../db/pool';
 import { LIVE_STATUSES } from '../news/workflow';
@@ -24,6 +27,26 @@ function period(from?: string, to?: string): { from: string; to: string } {
 }
 
 /**
+ * The language, format, section and region asked for, as SQL over `news n` and `news_translation st`. The
+ * values are bound as parameters; the fragments are fixed.
+ */
+function narrow(q: { locale?: string; format?: string; category?: string; region?: string }, params: unknown[]): string {
+  const bind = (value: unknown) => `$${params.push(value)}`;
+  const filters: string[] = [];
+  if (q.locale) filters.push(`st.locale = ${bind(q.locale)}`);
+  if (q.format) filters.push(`n.format = ${bind(q.format)}`);
+  if (q.category) {
+    filters.push(`EXISTS (SELECT 1 FROM news_category x JOIN category_label l ON l.category_id = x.category_id AND l.locale = st.locale
+                           WHERE x.news_id = n.id AND l.slug = ${bind(q.category)})`);
+  }
+  if (q.region) {
+    filters.push(`EXISTS (SELECT 1 FROM news_region x JOIN region_label l ON l.region_id = x.region_id AND l.locale = st.locale
+                           WHERE x.news_id = n.id AND l.slug = ${bind(q.region)})`);
+  }
+  return filters.map((f) => `AND ${f}`).join('\n            ');
+}
+
+/**
  * The newsroom's performance reports, read from `news_performance_daily` (and the news items themselves). A
  * view is a first view of a news item, in a language, by a session in 24 hours. Counts lag by up to an hour,
  * because an hour is added once it has finished. Sections, regions and authors are today's, not a snapshot.
@@ -40,17 +63,7 @@ export class AnalyticsService {
     const { from, to } = period(q.from, q.to);
     const params: unknown[] = [LIVE_STATUSES, from, to, q.minAgeDays];
     const bind = (value: unknown) => `$${params.push(value)}`;
-    const filters: string[] = [];
-    if (q.locale) filters.push(`st.locale = ${bind(q.locale)}`);
-    if (q.format) filters.push(`n.format = ${bind(q.format)}`);
-    if (q.category) {
-      filters.push(`EXISTS (SELECT 1 FROM news_category x JOIN category_label l ON l.category_id = x.category_id AND l.locale = st.locale
-                             WHERE x.news_id = n.id AND l.slug = ${bind(q.category)})`);
-    }
-    if (q.region) {
-      filters.push(`EXISTS (SELECT 1 FROM news_region x JOIN region_label l ON l.region_id = x.region_id AND l.locale = st.locale
-                             WHERE x.news_id = n.id AND l.slug = ${bind(q.region)})`);
-    }
+    const filters = narrow(q, params);
     // Fixed fragments, never built from input.
     const metric = q.metric === 'rate' ? 'coalesce(v.views, 0)::numeric / b.days_live' : 'coalesce(v.views, 0)';
     const direction = q.order === 'asc' ? 'ASC' : 'DESC';
@@ -64,7 +77,7 @@ export class AnalyticsService {
           WHERE n.published_revision_id IS NOT NULL AND n.status = ANY ($1)
             AND (n.published_at AT TIME ZONE 'Asia/Dhaka')::date <= $3::date
             AND n.published_at <= now() - make_interval(days => $4::int)
-            ${filters.map((f) => `AND ${f}`).join('\n            ')}
+            ${filters}
        ), v AS (
          SELECT news_id, locale, sum(views)::int AS views, sum(src_search)::int AS src_search, sum(src_social)::int AS src_social,
                 sum(src_direct)::int AS src_direct, sum(src_internal)::int AS src_internal, sum(src_other)::int AS src_other
@@ -94,7 +107,7 @@ export class AnalyticsService {
   async summary(q: PerformanceSummaryQuery): Promise<PerformanceSummary> {
     const { from, to } = period(q.from, q.to);
     const params: unknown[] = [LIVE_STATUSES, from, to];
-    const locale = q.locale ? `AND st.locale = $${params.push(q.locale)}` : '';
+    const filters = narrow(q, params);
     // Fixed fragments: the join to the group and what names it.
     const group = {
       category: { join: 'JOIN news_category g ON g.news_id = r.news_id JOIN category c ON c.id = g.category_id LEFT JOIN category_label l ON l.category_id = c.id AND l.locale = \'en\'', key: 'c.key', label: 'coalesce(l.name, c.key)' },
@@ -111,7 +124,7 @@ export class AnalyticsService {
            LEFT JOIN (SELECT news_id, locale, sum(views)::int AS views FROM news_performance_daily WHERE day BETWEEN $2::date AND $3::date GROUP BY news_id, locale) v
                   ON v.news_id = n.id AND v.locale = st.locale
           WHERE n.published_revision_id IS NOT NULL AND n.status = ANY ($1)
-            AND (n.published_at AT TIME ZONE 'Asia/Dhaka')::date <= $3::date ${locale}
+            AND (n.published_at AT TIME ZONE 'Asia/Dhaka')::date <= $3::date ${filters}
        )
        SELECT ${group.key} AS key, ${group.label} AS label, count(DISTINCT r.news_id)::int AS news, sum(r.views)::int AS views
          FROM r ${group.join}
@@ -122,6 +135,53 @@ export class AnalyticsService {
     return {
       from, to, by: q.by,
       rows: rows.map((r) => ({ key: r.key, label: r.label, news: r.news, views: r.views, viewsPerNews: r.news > 0 ? Math.round((r.views / r.news) * 100) / 100 : 0 })),
+    };
+  }
+
+  /** Views, what was published and where readers came from, for the period and the one before it. */
+  async overview(q: PerformanceOverviewQuery): Promise<PerformanceOverview> {
+    const { from, to } = period(q.from, q.to);
+    const previousTo = addDays(from, -1);
+    const previousFrom = addDays(from, -spanDays(from, to));
+    const params: unknown[] = [LIVE_STATUSES, previousFrom, to];
+    const filters = narrow(q, params);
+    // Live news translations that match; every figure below is about these.
+    const base = `WITH base AS (
+         SELECT n.id AS news_id, st.locale, (n.published_at AT TIME ZONE 'Asia/Dhaka')::date AS published_day
+           FROM news n JOIN news_translation st ON st.revision_id = n.published_revision_id
+          WHERE n.published_revision_id IS NOT NULL AND n.status = ANY ($1) ${filters}
+       ), v AS (
+         SELECT p.* FROM news_performance_daily p JOIN base b ON b.news_id = p.news_id AND b.locale = p.locale
+          WHERE p.day BETWEEN $2::date AND $3::date
+       )`;
+    const at = (value: string) => `$${params.push(value)}::date`;
+    const [f, t, pf, pt] = [at(from), at(to), at(previousFrom), at(previousTo)];
+    const totals = await this.pool.query(
+      `${base}
+       SELECT coalesce(sum(views) FILTER (WHERE day BETWEEN ${f} AND ${t}), 0)::int AS views,
+              coalesce(sum(views) FILTER (WHERE day BETWEEN ${pf} AND ${pt}), 0)::int AS previous_views,
+              count(DISTINCT news_id) FILTER (WHERE day BETWEEN ${f} AND ${t} AND views > 0)::int AS read,
+              ${SOURCES.map((s) => `coalesce(sum(src_${s}) FILTER (WHERE day BETWEEN ${f} AND ${t}), 0)::int AS src_${s}`).join(', ')},
+              (SELECT count(DISTINCT news_id) FROM base WHERE published_day BETWEEN ${f} AND ${t})::int AS published,
+              (SELECT count(DISTINCT news_id) FROM base WHERE published_day BETWEEN ${pf} AND ${pt})::int AS previous_published
+         FROM v`,
+      params,
+    );
+    const perDay = await this.pool.query<{ day: string; views: number }>(
+      `${base}
+       SELECT to_char(d, 'YYYY-MM-DD') AS day, coalesce(sum(v.views), 0)::int AS views
+         FROM generate_series(${f}, ${t}, interval '1 day') AS d LEFT JOIN v ON v.day = d::date
+        WHERE ${pf} <= ${pt}
+        GROUP BY d ORDER BY d`,
+      params,
+    );
+    const flag = await this.pool.query<{ enabled: boolean }>(`SELECT enabled FROM feature_flag WHERE key = 'analytics.news_views'`);
+    const r = totals.rows[0];
+    return {
+      from, to, counting: flag.rows[0]?.enabled ?? false,
+      views: r.views, previousViews: r.previous_views, published: r.published, previousPublished: r.previous_published, read: r.read,
+      sources: Object.fromEntries(SOURCES.map((s) => [s, r[`src_${s}`]])) as PerformanceOverview['sources'],
+      perDay: perDay.rows,
     };
   }
 
