@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { getHomepage, type HeroContent } from "@/content";
 import { getDictionary } from "@/i18n";
@@ -118,7 +118,11 @@ describe("HeroSection (P-1)", () => {
   });
 
   it("formats time and reading time with Bangla digits (TYP-17)", () => {
+    // The year is left out only while it is the current one, so the clock is pinned.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(full.lead.publishedAt);
     const { container } = renderHero("bn", full);
+    vi.useRealTimers();
     const lead = container.querySelector("[data-lead]")!;
     expect(lead.querySelector("time")).toHaveAttribute(
       "datetime",
