@@ -5,6 +5,8 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** The email service sends one message per key, for a day, so a retried job does not send twice. */
+  idempotencyKey?: string;
 }
 
 export interface Mailer {
@@ -21,7 +23,10 @@ export function resendMailer(apiKey: string, from: string, request: typeof fetch
     async send(mail) {
       const response = await request(RESEND_URL, {
         method: 'POST',
-        headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+        headers: {
+          authorization: `Bearer ${apiKey}`, 'content-type': 'application/json',
+          ...(mail.idempotencyKey ? { 'idempotency-key': mail.idempotencyKey } : {}),
+        },
         body: JSON.stringify({ from, to: [mail.to], subject: mail.subject, text: mail.text }),
         signal: AbortSignal.timeout(10_000),
       });

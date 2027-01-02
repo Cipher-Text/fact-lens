@@ -38,6 +38,7 @@ import { PublicNewsController } from './news/public.controller';
 import { SourcesService } from './news/sources.service';
 import { NewsController } from './news/news.controller';
 import { NewsService } from './news/news.service';
+import { SCHEDULE_NOTICE_OPTIONS, ScheduleNoticeService } from './news/schedule-notice.service';
 import { LocalesController } from './config/locales.controller';
 import { AnalyticsController, PublicAnalyticsController } from './analytics/analytics.controller';
 import { AnalyticsService } from './analytics/analytics.service';
@@ -120,7 +121,7 @@ export async function startTestApp<S extends ObjectStorage = MemoryStorage>(
       { provide: SITE_INFO, useValue: { social: { links: [{ network: 'x', url: 'https://x.com/factlens' }] }, contact: { email: 'desk@factlens.example', phone: null, address: null } } },
       { provide: REDIS_CLIENT, useValue: redis }, { provide: VIEWS_OPTIONS, useValue: viewsOptions }, ViewsService, AnalyticsService,
       { provide: PG_POOL, useValue: db.pool }, AuditService, AuthService, AuthorizationService,
-      NewsService, ReadNextService, SearchService, TrendingService, AdsService, AdsPublicService, { provide: ADS_OPTIONS, useValue: { redirectSecret: 'test-ads-redirect-secret-0123456789' } }, SignInService, PasswordResetService, { provide: MAILER, useValue: opts.mailer ?? null }, AccountsService, OwnAccountService, MfaPolicyService, { provide: SIGNIN_OPTIONS, useValue: opts.signIn ?? null }, TaxonomyService, CommentsService, AssignmentsService, SourcesService, InboxService, PollsService, MediaService, CardsService, CardRequestsService,
+      NewsService, ScheduleNoticeService, { provide: SCHEDULE_NOTICE_OPTIONS, useValue: { newsroomUrl: 'https://newsroom.test' } }, ReadNextService, SearchService, TrendingService, AdsService, AdsPublicService, { provide: ADS_OPTIONS, useValue: { redirectSecret: 'test-ads-redirect-secret-0123456789' } }, SignInService, PasswordResetService, { provide: MAILER, useValue: opts.mailer ?? null }, AccountsService, OwnAccountService, MfaPolicyService, { provide: SIGNIN_OPTIONS, useValue: opts.signIn ?? null }, TaxonomyService, CommentsService, AssignmentsService, SourcesService, InboxService, PollsService, MediaService, CardsService, CardRequestsService,
       { provide: POLL_OPTIONS, useValue: opts.polls ?? { secret: 'test-poll-secret-0123456789abcdef0123456789' } },
       { provide: OBJECT_STORAGE, useValue: storage },
       { provide: MEDIA_OPTIONS, useValue: { maxBytes: opts.maxUploadBytes ?? 10 * 1024 * 1024 } },

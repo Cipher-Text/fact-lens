@@ -1,6 +1,6 @@
 # Publishing calendar: revised plan
 
-Status: step 1 done; step 2 done; step 3 not started. Based on reading the code on 2027-01-02.
+Status: step 1 done; step 2 done; step 3 done. Based on reading the code on 2027-01-02.
 
 ## Goal
 

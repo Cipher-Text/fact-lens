@@ -1,10 +1,12 @@
 import {
-  analyticsRollupResultSchema, cardRenderInputsSchema, searchIndexResultSchema, type SearchIndexResult, feedIngestResultSchema, INTERNAL_TOKEN_HEADER, scheduledPublishResultSchema, type AnalyticsRollupResult, type CardRenderInputs, type FeedIngest, type FeedIngestResult, type ScheduledPublishResult,
+  analyticsRollupResultSchema, cardRenderInputsSchema, searchIndexResultSchema, type SearchIndexResult, feedIngestResultSchema, INTERNAL_TOKEN_HEADER, scheduleNoticeResultSchema, type ScheduleNoticeResult, scheduledPublishResultSchema, type AnalyticsRollupResult, type CardRenderInputs, type FeedIngest, type FeedIngestResult, type ScheduledPublishResult,
 } from '@fact-lens/contracts';
 import { PermanentJobError } from './errors';
 
 export interface ApiClient {
   publishSchedule(scheduleId: string): Promise<ScheduledPublishResult>;
+  /** Asks the API to email whoever scheduled a publish that failed. Safe to repeat. */
+  notifyScheduleFailure(scheduleId: string): Promise<ScheduleNoticeResult>;
   /** Reports what one fetch of a feed found. The API stores the items and the feed's status. */
   ingestFeed(feedId: string, result: FeedIngest): Promise<FeedIngestResult>;
   /** Asks the API to add the finished hours of the view counters to the durable table. Safe to repeat: an hour is added once. */
@@ -35,6 +37,19 @@ export function createApiClient(baseUrl: string, token: string, timeoutMs = 1500
       if (res.status === 401) throw new PermanentJobError('The API rejected the internal token');
       if (!res.ok) throw new Error(`API answered ${res.status} for schedule ${scheduleId}`);
       const parsed = scheduledPublishResultSchema.safeParse(await res.json());
+      if (!parsed.success) throw new PermanentJobError('The API sent an unexpected response');
+      return parsed.data;
+    },
+    async notifyScheduleFailure(scheduleId) {
+      const res = await fetch(`${base}/internal/schedules/${encodeURIComponent(scheduleId)}/notify-failure`, {
+        method: 'POST',
+        headers: { [INTERNAL_TOKEN_HEADER]: token },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.status === 404) throw new PermanentJobError(`Schedule ${scheduleId} does not exist`);
+      if (res.status === 401) throw new PermanentJobError('The API rejected the internal token');
+      if (!res.ok) throw new Error(`API answered ${res.status} for the failure notice of schedule ${scheduleId}`);
+      const parsed = scheduleNoticeResultSchema.safeParse(await res.json());
       if (!parsed.success) throw new PermanentJobError('The API sent an unexpected response');
       return parsed.data;
     },

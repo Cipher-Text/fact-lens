@@ -90,4 +90,8 @@ export const scheduledPublishResultSchema = z.object({
 });
 export type ScheduledPublishResult = z.infer<typeof scheduledPublishResultSchema>;
 
+/** What came of telling the scheduler that a publish failed. Only `sent` means a message went out. */
+export const scheduleNoticeResultSchema = z.object({ result: z.enum(['sent', 'not_failed', 'no_recipient', 'mail_off']) });
+export type ScheduleNoticeResult = z.infer<typeof scheduleNoticeResultSchema>;
+
 export const INTERNAL_TOKEN_HEADER = 'x-internal-token';

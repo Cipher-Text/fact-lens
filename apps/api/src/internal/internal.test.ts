@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INTERNAL_TOKEN_HEADER } from '@fact-lens/contracts';
+import type { Mail } from '../mail/mailer';
+import { ScheduleNoticeService } from '../news/schedule-notice.service';
 import { startTestApp, TEST_INTERNAL_TOKEN } from '../test-harness';
 
 const adminUrl = process.env.TEST_DATABASE_URL;
@@ -10,9 +12,10 @@ describe.skipIf(!adminUrl)('internal scheduled publish (database)', () => {
   let off: Awaited<ReturnType<typeof startTestApp>>;
   let deskId: string;
   let authorId: string;
+  const sent: Mail[] = [];
 
   beforeAll(async () => {
-    t = await startTestApp(adminUrl!);
+    t = await startTestApp(adminUrl!, { mailer: { send: async (mail) => { sent.push(mail); } } });
     off = await startTestApp(adminUrl!, { internalToken: null });
     deskId = (await t.db.pool.query(`SELECT id FROM desk WHERE key = 'opinion'`)).rows[0].id;
     authorId = (await t.db.pool.query(`INSERT INTO contributor (display_name) VALUES ('A. Writer') RETURNING id`)).rows[0].id;
@@ -224,6 +227,30 @@ describe.skipIf(!adminUrl)('internal scheduled publish (database)', () => {
       body: { scheduleId, scheduledFor: new Date(Date.now() + 7200_000).toISOString(), timeZone: 'Asia/Dhaka' } });
     expect(res.status).toBe(422);
     expect((await t.db.pool.query('SELECT status FROM publishing_schedule WHERE id = $1', [scheduleId])).rows[0].status).toBe('pending');
+  });
+
+  it('emails the active editor who scheduled a publish that failed', async () => {
+    const notify = (scheduleId: string, token: string = TEST_INTERNAL_TOKEN) => t.app.inject({
+      method: 'POST', url: `/internal/schedules/${scheduleId}/notify-failure`, headers: { [INTERNAL_TOKEN_HEADER]: token },
+    });
+    const { id, scheduleId } = await scheduled('tell-me', false);
+    expect((await notify(scheduleId, 'wrong-token-wrong-token-wrong-token')).statusCode).toBe(401);
+    expect((await notify(scheduleId)).json()).toEqual({ result: 'not_failed' });
+
+    const editorId = (await t.db.pool.query(
+      `INSERT INTO app_user (email, display_name, password_hash, status) VALUES ('told@example.org', 'Told', 'not-verified-in-this-test', 'active') RETURNING id`)).rows[0].id as string;
+    await t.db.pool.query(`UPDATE publishing_schedule SET status = 'failed', last_error = 'The slug is taken', created_by = $2 WHERE id = $1`, [scheduleId, editorId]);
+
+    expect((await notify(scheduleId)).json()).toEqual({ result: 'sent' });
+    expect(sent).toMatchObject([{ to: 'told@example.org', subject: 'Scheduled publish failed: tell-me', idempotencyKey: `schedule-failed:${scheduleId}` }]);
+    expect(sent[0]!.text).toContain('The slug is taken');
+    expect(sent[0]!.text).toContain(`/news/${id}`);
+
+    const mailOff = new ScheduleNoticeService(t.db.pool, null, { newsroomUrl: null });
+    expect(await mailOff.notifyFailure(scheduleId)).toEqual({ result: 'mail_off' });
+    await t.db.pool.query(`UPDATE app_user SET status = 'disabled' WHERE id = $1`, [editorId]);
+    expect((await notify(scheduleId)).json()).toEqual({ result: 'no_recipient' });
+    expect(sent).toHaveLength(1);
   });
 
   it('publishes exactly once when called twice at the same time', async () => {

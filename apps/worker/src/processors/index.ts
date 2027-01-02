@@ -72,8 +72,10 @@ export const handlers: Handlers = {
   },
   'notification.send': {
     receipt: true,
-    async run(payload, { log }) {
-      log.warn('notification.send', { ...payload, stub: true });
+    async run({ scheduleId, newsId }, { api, log }) {
+      const res = await api.notifyScheduleFailure(scheduleId);
+      // Anything but `sent` means nobody was told, so it has to show in the log.
+      log[res.result === 'sent' ? 'info' : 'warn']('notification.send', { scheduleId, newsId, ...res });
     },
   },
   'media.variant': notBuilt('media.variant'),

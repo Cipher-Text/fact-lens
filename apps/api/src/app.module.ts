@@ -42,6 +42,7 @@ import { SourcesService } from './news/sources.service';
 import { PublicNewsController } from './news/public.controller';
 import { NewsController } from './news/news.controller';
 import { NewsService } from './news/news.service';
+import { SCHEDULE_NOTICE_OPTIONS, ScheduleNoticeService } from './news/schedule-notice.service';
 import { LocalesController } from './config/locales.controller';
 import { PublicTaxonomyController } from './taxonomy/public-taxonomy.controller';
 import { TaxonomyController } from './taxonomy/taxonomy.controller';
@@ -94,6 +95,8 @@ import type { Pool } from 'pg';
     CardsService,
     CardRequestsService,
     NewsService,
+    ScheduleNoticeService,
+    { provide: SCHEDULE_NOTICE_OPTIONS, useFactory: () => ({ newsroomUrl: loadApiEnv().NEWSROOM_BASE_URL ?? null }) },
     ReadNextService,
     SearchService,
     TrendingService,

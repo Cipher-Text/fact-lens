@@ -2,7 +2,7 @@ import {
   BadRequestException, Body, CanActivate, Controller, ExecutionContext, Get, HttpCode, Inject, Injectable, Param, ParseUUIDPipe, Post, Req,
   ServiceUnavailableException, UnauthorizedException, UseGuards,
 } from '@nestjs/common';
-import { feedIngestSchema, INTERNAL_TOKEN_HEADER, searchIndexRequestSchema, type AnalyticsRollupResult, type FeedIngestResult, type ScheduledPublishResult, type SearchIndexResult } from '@fact-lens/contracts';
+import { feedIngestSchema, INTERNAL_TOKEN_HEADER, searchIndexRequestSchema, type AnalyticsRollupResult, type FeedIngestResult, type ScheduledPublishResult, type ScheduleNoticeResult, type SearchIndexResult } from '@fact-lens/contracts';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { Public } from '../auth/decorators';
@@ -10,6 +10,7 @@ import { parse } from '../common/http';
 import { ViewsService } from '../analytics/views.service';
 import { InboxService } from '../inbox/inbox.service';
 import { NewsService } from '../news/news.service';
+import { ScheduleNoticeService } from '../news/schedule-notice.service';
 import { CardsService } from '../cards/cards.service';
 import { SearchService } from '../search/search.service';
 
@@ -46,6 +47,7 @@ export class InternalController {
     @Inject(ViewsService) private readonly views: ViewsService,
     @Inject(CardsService) private readonly cards: CardsService,
     @Inject(SearchService) private readonly search: SearchService,
+    @Inject(ScheduleNoticeService) private readonly notices: ScheduleNoticeService,
   ) {}
 
   /** Makes the public search document of one news item match its published version, or removes it. Safe to call again. */
@@ -67,6 +69,13 @@ export class InternalController {
   @HttpCode(200)
   publishScheduled(@Param('id', ParseUUIDPipe) id: string, @Req() req: FastifyRequest): Promise<ScheduledPublishResult> {
     return this.news.publishScheduled(id, String(req.id));
+  }
+
+  /** Emails whoever scheduled a publish that failed. Safe to call again. */
+  @Post('schedules/:id/notify-failure')
+  @HttpCode(200)
+  notifyScheduleFailure(@Param('id', ParseUUIDPipe) id: string): Promise<ScheduleNoticeResult> {
+    return this.notices.notifyFailure(id);
   }
 
   /** What the worker found when it fetched one feed. Safe to call again: items are stored once per feed. */

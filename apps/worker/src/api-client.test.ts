@@ -52,6 +52,17 @@ describe('api client', () => {
     expect(err).not.toBeInstanceOf(PermanentJobError);
   });
 
+  it('asks the API to email the scheduler, and retries when the email could not be sent', async () => {
+    reply = { status: 200, body: { result: 'sent' } };
+    const client = createApiClient(base, 'secret-token', 2000);
+    expect(await client.notifyScheduleFailure(id)).toEqual({ result: 'sent' });
+    expect(seen).toEqual({ url: `/internal/schedules/${id}/notify-failure`, token: 'secret-token' });
+    reply = { status: 500, body: {} };
+    const err = await client.notifyScheduleFailure(id).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(PermanentJobError);
+  });
+
   it('lets server errors and unreachable hosts retry', async () => {
     reply = { status: 503, body: {} };
     const err = await createApiClient(base, 't', 2000).publishSchedule(id).catch((e) => e);
