@@ -603,17 +603,19 @@ export class NewsService {
   async publishScheduled(scheduleId: string, requestId: string): Promise<ScheduledPublishResult> {
     const by = 'system:scheduler';
     return withTransaction(this.pool, async (db) => {
-      const found = await db.query<{ id: string; news_id: string; status: string; scheduled_for: Date; last_error: string | null; created_by: string }>(
-        'SELECT id, news_id, status, scheduled_for, last_error, created_by FROM publishing_schedule WHERE id = $1 FOR UPDATE', [scheduleId]);
-      const schedule = found.rows[0];
-      if (!schedule) throw new NotFoundException('Schedule not found');
-      const newsId = schedule.news_id;
+      // Lock the news item before the schedule, the order every manual transition takes, so the two cannot deadlock.
+      const owner = await db.query<{ news_id: string }>('SELECT news_id FROM publishing_schedule WHERE id = $1', [scheduleId]);
+      if (!owner.rows[0]) throw new NotFoundException('Schedule not found');
+      const newsId = owner.rows[0].news_id;
+      const news = await this.lockNews(db, newsId);
+      const found = await db.query<{ status: string; scheduled_for: Date; last_error: string | null; created_by: string }>(
+        'SELECT status, scheduled_for, last_error, created_by FROM publishing_schedule WHERE id = $1 FOR UPDATE', [scheduleId]);
+      const schedule = found.rows[0]!;
       if (schedule.status === 'published') return { result: 'already_published', newsId };
       if (schedule.status === 'cancelled') return { result: 'cancelled', newsId };
       if (schedule.status === 'failed') return { result: 'failed', newsId, detail: schedule.last_error ?? undefined };
       if (schedule.scheduled_for.getTime() > Date.now()) return { result: 'not_due', newsId };
 
-      const news = await this.lockNews(db, newsId);
       if (news.status !== 'SCHEDULED') {
         await db.query(`UPDATE publishing_schedule SET status = 'cancelled', last_error = $2 WHERE id = $1`, [scheduleId, `news is ${news.status}, not scheduled`]);
         return { result: 'cancelled', newsId, detail: `news is ${news.status}` };

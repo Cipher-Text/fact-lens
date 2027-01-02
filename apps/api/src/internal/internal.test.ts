@@ -166,6 +166,32 @@ describe.skipIf(!adminUrl)('internal scheduled publish (database)', () => {
     expect(res.json()).toMatchObject({ result: 'cancelled', detail: 'news is READY' });
   });
 
+  it('does not deadlock when an editor cancels while the scheduled publish is starting', async () => {
+    const { id, scheduleId } = await scheduled('cancel-race');
+    const editor = await t.db.pool.connect();
+    try {
+      // A manual transition locks the news item first and touches its schedule second.
+      await editor.query('BEGIN');
+      await editor.query('SELECT id FROM news WHERE id = $1 FOR UPDATE', [id]);
+      const publishing = publish(scheduleId).then((res) => res);
+      // Wait until the scheduled publish is blocked behind that lock.
+      await expect.poll(async () => (await t.db.pool.query(
+        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)).rows[0].n,
+      { interval: 20, timeout: 5000 }).toBeGreaterThan(0);
+      await editor.query(`UPDATE publishing_schedule SET status = 'cancelled' WHERE news_id = $1 AND status = 'pending'`, [id]);
+      await editor.query(`UPDATE news SET status = 'READY' WHERE id = $1`, [id]);
+      await editor.query('COMMIT');
+
+      const res = await publishing;
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ result: 'cancelled', newsId: id });
+      expect(await status(id)).toBe('READY');
+    } finally {
+      await editor.query('ROLLBACK');
+      editor.release();
+    }
+  });
+
   it('publishes exactly once when called twice at the same time', async () => {
     const { id, scheduleId } = await scheduled('double-tap');
     const results = await Promise.all([publish(scheduleId), publish(scheduleId)]);
