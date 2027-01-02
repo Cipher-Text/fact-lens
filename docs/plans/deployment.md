@@ -1,6 +1,6 @@
 # Plan: deployment path (P0, item 3)
 
-Status: **D1 to D7 are built; production deployment is being prepared.** The target VM is `77.42.69.157` (`main-prod-cx43`). The current `factlens` application remains separate. Open: DNS for the two public hostnames, R2 credentials and bucket readiness, Docker Hub pull access on the VM, a green GitHub image run, certificate renewal, and the first production smoke run.
+Status: **Done. Production is live** on `77.42.69.157` (`main-prod-cx43`), deployed by SHA with `deploy.sh`; release `148187d` on 2 January 2027. Open: a restore of a production backup, the bucket lifecycle rule and a recorded smoke run ([pending items 35 and 36](./pending-work-and-priority.md)). The dated notes under "Status" below are history.
 
 ## Goal
 

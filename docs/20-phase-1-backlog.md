@@ -45,7 +45,7 @@ This is a capability backlog, not an estimate. Each item is tagged with where it
 - Desk queue (numbers, stage tabs, table) and news item workspace in the Admin UI design ([docs/design](./design/newsroom-admin-ui.html)). *Done; the design's fact-check panel is not built (open question 15).*
 - Revision/history and comments panels. *Partial: timeline and comments done; no revision list or comparison screen.*
 - Source inbox placeholder and media library, including branded photocard/poster generation from a photo using FactLens templates. *Done: the source inbox, the media library and the card panel. Template management is API-only.*
-- Publish/schedule review screen with capability-aware controls. *Partial: next steps (including scheduling) are on the news item page; no separate review screen or calendar.*
+- Publish/schedule review screen with capability-aware controls. *Partial: next steps (including scheduling) are on the news item page; no separate review screen. The publishing calendar is built.*
 - Configuration screen (workflow policy, AI budgets, rate limits, retention rules, feature flags), gated by `config.manage`. *Partial: feature flags and supported languages only.*
 
 ## Epic G — Advertising module

@@ -21,7 +21,8 @@ Each task in a plan is one of: `pending`, `in progress`, `in review`, `merged`, 
 | [test-reliability](./test-reliability.md) | Done: runs are serial (ADR-038) |
 | [public-site-api](./public-site-api.md) | Done (the unavailable page answers 503; open question 30 resolved) |
 | [auth-in-app](./auth-in-app.md) | Built (A0 to A8): accounts, passwords, MFA and sessions inside the backend; the external security review is open |
-| [deployment](./deployment.md) | D1 to D7 built and committed; hostnames and proxy decided (nginx, ADR-066); awaiting the staging host and DNS records and the first real run of the smoke runbook |
+| [deployment](./deployment.md) | Done: production is live. A restore of a production backup and a recorded smoke run are open |
+| [publishing-calendar](./publishing-calendar.md) | Done: lock order, reschedule and cancel, failure email (ADR-085, ADR-086) |
 | [product/read-next](./product/read-next.md) | Built: RN1 to RN5 committed; English and Bangla manual checks passed |
 | [product/T10-reading-time](./product/T10-reading-time.md) | Built: steps 1 to 5 committed |
 | [card-duplicate-renders](./card-duplicate-renders.md) | Done: migration and upload change merged (ADR-036) |

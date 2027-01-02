@@ -18,10 +18,10 @@ The decided platform runs PostgreSQL on the Hetzner VM and stores encrypted sche
 
 ## Operations
 
-The target deployment builds Docker images with pinned Node/pnpm and deploys the public site, API, worker, newsroom, PostgreSQL and Redis in Compose on one Hetzner VM, with R2 for media ([deployment plan](./plans/deployment.md)). Images, dependency scans and deployment are not built yet. Scale services independently only when release or capacity needs justify it, while preserving one repository and shared contracts.
+Production runs the public site, API, worker and newsroom in Compose on one Hetzner VM, from images CI builds with pinned Node and pnpm and scans, using the VM's shared PostgreSQL and Redis (ADR-075) and R2 for media ([deployment plan](./plans/deployment.md)). Scale services independently only when release or capacity needs justify it, while preserving one repository and shared contracts.
 
 ## Status
 
 Built: request IDs on every API response (accepted from the caller when well-formed), JSON request logs from Fastify, JSON logs from the worker with job type, id, attempt and duration, API liveness and readiness endpoints (readiness checks PostgreSQL and Redis, with a timeout on each), a worker health endpoint with queue counts, outbox backlog, dead letters and oldest pending age, and GitHub Actions CI against real PostgreSQL and Redis, plus an S3-compatible server, RustFS (the storage step; it passes locally and runs in CI on the same image).
 
-Not built: OpenTelemetry traces, Sentry, metrics, dashboards, alerts, Docker images, deployment, backups and restore tests, a sweep for orphaned stored files, and log redaction rules beyond not logging tokens. See [implementation status](./22-implementation-status.md).
+Also built: Docker images, a deploy script with rollback by SHA, and nightly encrypted database backups. Not built: OpenTelemetry traces, Sentry, metrics, dashboards, alerts, a sweep for orphaned stored files, and log redaction rules beyond not logging tokens. Not yet done: a restore of a production backup. See [implementation status](./22-implementation-status.md).
