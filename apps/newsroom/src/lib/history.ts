@@ -13,6 +13,7 @@ const labels: Record<string, string> = {
   'news.related_update': 'Changed related news',
   'news.tags_update': 'Changed tags',
   'news.regions_update': 'Changed regions',
+  'news.reschedule': 'Changed the publishing time',
   'news.source_attach': 'Attached a source',
   'news.source_update': 'Updated a source link',
   'news.source_detach': 'Removed a source',

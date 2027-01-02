@@ -9,6 +9,7 @@ const entry = (over: Partial<TimelineEntry>): TimelineEntry => ({
 describe('describeEntry', () => {
   it('uses plain words, also for an action it does not know', () => {
     expect(describeEntry(entry({ action: 'news.related_update' }))).toBe('Changed related news');
+    expect(describeEntry(entry({ action: 'news.reschedule' }))).toBe('Changed the publishing time');
     expect(describeEntry(entry({ from: 'DRAFT', to: 'EDITOR_REVIEW' }))).toBe('Moved draft → editor review');
     expect(describeEntry(entry({ action: 'poll.open_now' }))).toBe('Poll open now');
   });

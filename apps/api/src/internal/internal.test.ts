@@ -192,6 +192,40 @@ describe.skipIf(!adminUrl)('internal scheduled publish (database)', () => {
     }
   });
 
+  it('reschedules in one step, under the rights of whoever moved it', async () => {
+    const { id, scheduleId } = await scheduled('moved', false);
+    const calendar = async (roles: string[]) => (await t.call({ method: 'GET', url: `/news/schedules?newsId=${id}`, roles })).body;
+    const reschedule = (body: object, roles = ['managing_editor']) => t.call({ method: 'PUT', url: `/news/${id}/schedule`, roles, body });
+    const when = new Date(Date.now() + 7200_000).toISOString();
+    const request = { scheduleId, scheduledFor: when, timeZone: 'Asia/Dhaka' };
+
+    expect((await calendar(['reporter'])).upcoming).toMatchObject([{ canChange: false }]);
+    expect((await calendar(['managing_editor'])).upcoming).toMatchObject([{ canChange: true }]);
+    expect((await reschedule(request, ['reporter'])).status).toBe(403);
+    expect((await reschedule({ ...request, scheduledFor: new Date(Date.now() - 1000).toISOString() })).status).toBe(400);
+
+    expect((await reschedule(request)).status).toBe(200);
+    expect(await status(id)).toBe('SCHEDULED');
+    const after = (await calendar(['managing_editor'])).upcoming;
+    expect(after).toMatchObject([{ scheduledFor: when }]);
+    expect(after[0].scheduleId).not.toBe(scheduleId);
+    expect((await publish(scheduleId)).json()).toMatchObject({ result: 'cancelled' });
+    const audit = await t.db.pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE news_id = $1 AND action = 'news.reschedule'`, [id]);
+    expect(audit.rows[0].n).toBe(1);
+
+    // A page that still shows the old time cannot move the new schedule.
+    expect((await reschedule(request)).status).toBe(409);
+  });
+
+  it('keeps the old time when the item is no longer ready to publish', async () => {
+    const { id, scheduleId } = await scheduled('not-ready-now', false);
+    await t.db.pool.query('DELETE FROM news_contributor WHERE news_id = $1', [id]);
+    const res = await t.call({ method: 'PUT', url: `/news/${id}/schedule`, roles: ['managing_editor'],
+      body: { scheduleId, scheduledFor: new Date(Date.now() + 7200_000).toISOString(), timeZone: 'Asia/Dhaka' } });
+    expect(res.status).toBe(422);
+    expect((await t.db.pool.query('SELECT status FROM publishing_schedule WHERE id = $1', [scheduleId])).rows[0].status).toBe('pending');
+  });
+
   it('publishes exactly once when called twice at the same time', async () => {
     const { id, scheduleId } = await scheduled('double-tap');
     const results = await Promise.all([publish(scheduleId), publish(scheduleId)]);

@@ -74,6 +74,14 @@ export const transitionRequestSchema = z
   });
 export type TransitionRequest = z.infer<typeof transitionRequestSchema>;
 
+/** A new time for a waiting schedule. `scheduleId` is the one the caller saw, so a stale page cannot move a newer one. */
+export const rescheduleRequestSchema = z.object({
+  scheduleId: idSchema,
+  scheduledFor: timestampSchema,
+  timeZone: z.string().min(1).max(64),
+});
+export type RescheduleRequest = z.infer<typeof rescheduleRequestSchema>;
+
 export const correctionCreateSchema = z.object({
   reason: z.string().trim().min(3).max(500),
   /** Public notice text per locale. At least one locale. */
@@ -119,6 +127,8 @@ export const scheduleEntrySchema = z.object({
   /** The display name of who scheduled it, when that is an account here. */
   scheduledBy: z.string().nullable(),
   failureReason: z.string().nullable(),
+  /** Whether the caller may reschedule or cancel it. It depends on the desk's policy, so the API decides. */
+  canChange: z.boolean(),
 });
 export type ScheduleEntry = z.infer<typeof scheduleEntrySchema>;
 

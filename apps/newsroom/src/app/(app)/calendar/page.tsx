@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { scheduleListSchema, type ScheduleEntry } from '@fact-lens/contracts';
 import { Badge, Empty, Panel } from '@/components/ui';
+import { ScheduleControls } from '@/components/ScheduleControls';
 import { byDay, dayLabel, dhakaTime, isOverdue } from '@/lib/calendar';
 import { api } from '@/lib/current';
 import { formatDateTime, pickTitle } from '@/lib/format';
@@ -21,6 +22,7 @@ function Entry({ entry, when }: { entry: ScheduleEntry; when: React.ReactNode })
           {entry.scheduledBy ? <span>Scheduled by {entry.scheduledBy}</span> : null}
         </p>
         {entry.failureReason ? <p className="text-sm text-danger">{entry.failureReason}</p> : null}
+        {!entry.failureReason ? <ScheduleControls entry={entry} /> : null}
       </div>
     </li>
   );
@@ -33,7 +35,7 @@ export default async function CalendarPage() {
     <div className="max-w-3xl space-y-6">
       <header>
         <h1 className="text-xl font-semibold">Publishing calendar</h1>
-        <p className="mt-1 text-sm text-muted">What is scheduled to publish, in Dhaka time. Open a news item to change or cancel its schedule.</p>
+        <p className="mt-1 text-sm text-muted">What is scheduled to publish, in Dhaka time. Change or cancel a waiting schedule here.</p>
       </header>
 
       {failed.length > 0 ? (

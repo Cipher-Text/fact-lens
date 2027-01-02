@@ -6,6 +6,7 @@ import {
   newsDetailSchema, newsPerformanceDetailSchema, scheduleListSchema, timelineEntrySchema, generatedCardListItemSchema,
 } from '@fact-lens/contracts';
 import { RichBody } from '@/components/RichBody';
+import { ScheduleControls } from '@/components/ScheduleControls';
 import { CommentBox, CorrectionForm, MetaForm, NewPersonForm, ReviseForm, ResolveButton, NewsRegionPicker, NewsTagPicker, TransitionPanel, TranslationEditor } from '@/components';
 import { SourceParts } from '@/components/SourceParts';
 import { LeadImagePicker } from '@/components/LeadImagePicker';
@@ -113,7 +114,10 @@ export default async function NewsPage({ params }: { params: Promise<{ id: strin
         <h1 className="mt-1.5 text-xl font-semibold leading-snug lg:line-clamp-2" lang={heading?.locale}>{heading?.text ?? 'Untitled'}</h1>
         <p className="text-sm text-muted">Revision opened {formatDateTime(revision.createdAt)} · last changed by {nameOf(revision.changedBy)}</p>
         {schedules?.upcoming.map((s) => (
-          <p key={s.scheduleId} className="mt-1 text-sm"><span className="font-medium">Publishes:</span> {formatDateTime(s.scheduledFor)} · <Link href="/calendar" className="underline">Calendar</Link></p>
+          <div key={s.scheduleId} className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+            <p><span className="font-medium">Publishes:</span> {formatDateTime(s.scheduledFor)} · <Link href="/calendar" className="underline">Calendar</Link></p>
+            <ScheduleControls entry={s} />
+          </div>
         ))}
         {schedules?.failed.map((s) => (
           <p key={s.scheduleId} role="alert" className="mt-1 text-sm text-danger lg:line-clamp-2" title={s.failureReason ?? undefined}>

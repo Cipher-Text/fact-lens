@@ -6,7 +6,7 @@ import {
   bodyMediaAssetIds, defaultWorkflowPolicy, parseConfigValue, socialNetworks,
   type AvailableTransition, type Capability, type NewsFormat, type CorrectionCreate, type Principal, type PublicNews, type RevisionCreate, type NewsCreate, type NewsDetail,
   type NewsCounts, type NewsFilter, type NewsList, type NewsListQuery, type NewsMeta, type NewsStatus, type TransitionRequest,
-  type ScheduledPublishResult, type ScheduleEntry, type ScheduleList, type TimelineEntry, type TranslationSave, type WorkflowPolicy,
+  type RescheduleRequest, type ScheduledPublishResult, type ScheduleEntry, type ScheduleList, type TimelineEntry, type TranslationSave, type WorkflowPolicy,
 } from '@fact-lens/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { AuditService } from '../audit/audit.service';
@@ -189,12 +189,12 @@ export class NewsService {
    * What is waiting to publish, soonest first, and what failed, newest first. A failure stays listed while it is the
    * item's last schedule and the item is still back at READY, so publishing or scheduling it again clears it.
    */
-  async schedules(newsId?: string): Promise<ScheduleList> {
+  async schedules(principal: Principal, newsId?: string): Promise<ScheduleList> {
     const { rows } = await this.pool.query<{
       id: string; news_id: string; status: string; scheduled_for: Date; last_error: string | null; scheduled_by: string | null;
-      titles: Record<string, string>;
+      titles: Record<string, string>; desk_id: string | null;
     }>(
-      `SELECT p.id, p.news_id, p.status, p.scheduled_for, p.last_error, u.display_name AS scheduled_by,
+      `SELECT p.id, p.news_id, p.status, p.scheduled_for, p.last_error, u.display_name AS scheduled_by, n.desk_id,
               COALESCE((SELECT jsonb_object_agg(st.locale, st.title) FROM news_translation st
                          WHERE st.revision_id = (SELECT id FROM news_revision WHERE news_id = n.id ORDER BY revision_no DESC LIMIT 1)),
                        '{}'::jsonb) AS titles
@@ -208,7 +208,14 @@ export class NewsService {
         ORDER BY p.scheduled_for, p.id`,
       [newsId ?? null],
     );
+    // Rescheduling and cancelling need the same capability as scheduling, which each desk's policy names.
+    const move = findTransition('READY', 'SCHEDULED')!;
+    const mayChange = new Map<string | null, boolean>();
+    for (const desk of new Set(rows.map((r) => r.desk_id))) {
+      mayChange.set(desk, principal.capabilities.includes(capabilityFor(move, await this.policyFor(this.pool, desk))));
+    }
     const entry = (r: (typeof rows)[number]): ScheduleEntry => ({
+      canChange: r.status === 'pending' && mayChange.get(r.desk_id)!,
       scheduleId: r.id, newsId: r.news_id, scheduledFor: r.scheduled_for.toISOString(), titles: r.titles,
       scheduledBy: r.scheduled_by, failureReason: r.status === 'failed' ? r.last_error : null,
     });
@@ -592,6 +599,42 @@ export class NewsService {
     return this.detail(id, actor.principal);
   }
 
+  /**
+   * Moves a waiting schedule to another time in one step, so the item is never left unscheduled in between. The new
+   * schedule belongs to the caller, and publishes under their rights.
+   */
+  async reschedule(id: string, req: RescheduleRequest, actor: Actor): Promise<NewsDetail> {
+    const peek = await this.loadNews(this.pool, id);
+    const policy = await this.policyFor(this.pool, peek.desk_id);
+    const capability = capabilityFor(findTransition('READY', 'SCHEDULED')!, policy);
+    await this.authz.requireAll(actor.principal, [capability], { requestId: actor.requestId, objectType: 'news', objectId: id });
+    const when = new Date(req.scheduledFor);
+    if (when.getTime() <= Date.now()) throw new BadRequestException('scheduledFor must be in the future');
+
+    await withTransaction(this.pool, async (db) => {
+      const news = await this.lockNews(db, id);
+      const current = await db.query<{ scheduled_for: Date }>(
+        `SELECT scheduled_for FROM publishing_schedule WHERE id = $1 AND news_id = $2 AND status = 'pending' FOR UPDATE`,
+        [req.scheduleId, id]);
+      if (news.status !== 'SCHEDULED' || !current.rows[0]) {
+        throw conflict('stale_state', 'The schedule changed while you were working. Reload and try again.');
+      }
+      const revision = await this.latestRevision(db, id);
+      await this.requireReady(db, news, revision, 'publish');
+      const by = actor.principal.subject;
+      await this.cancelSchedules(db, id, 'rescheduled');
+      await this.insertSchedule(db, id, when, req.timeZone, by);
+      await db.query('UPDATE news SET updated_at = now() WHERE id = $1', [id]);
+      await this.audit.record(
+        { actorType: 'human', actorId: by, action: 'news.reschedule', objectType: 'news', objectId: id, newsId: id,
+          revisionId: revision.id, previousState: news.status, newState: news.status, requestId: actor.requestId,
+          metadata: { from: current.rows[0].scheduled_for.toISOString(), to: when.toISOString() } },
+        db,
+      );
+    });
+    return this.detail(id, actor.principal);
+  }
+
   // -------------------------------------------------------- scheduled publish
 
   /**
@@ -823,10 +866,7 @@ export class NewsService {
         await this.requireReady(db, news, revision, 'publish');
         const when = new Date(req.schedule!.scheduledFor);
         if (when.getTime() <= Date.now()) throw new BadRequestException('scheduledFor must be in the future');
-        await db.query(
-          `INSERT INTO publishing_schedule (news_id, scheduled_for, time_zone, idempotency_key, created_by) VALUES ($1, $2, $3, $4, $5)`,
-          [news.id, when.toISOString(), req.schedule!.timeZone, `sched:${randomUUID()}`, by],
-        );
+        await this.insertSchedule(db, news.id, when, req.schedule!.timeZone, by);
         return null;
       }
       case 'unschedule':
@@ -902,6 +942,13 @@ export class NewsService {
     const rows = await db.query('SELECT locale, title, dek, body, slug, seo_title, seo_description FROM news_translation WHERE revision_id = $1 ORDER BY locale', [revision.id]);
     const hash = createHash('sha256').update(JSON.stringify(rows.rows)).digest('hex');
     await db.query('UPDATE news_revision SET submitted_at = now(), submitted_by = $2, content_hash = $3 WHERE id = $1', [revision.id, by, hash]);
+  }
+
+  private async insertSchedule(db: PoolClient, newsId: string, when: Date, timeZone: string, by: string) {
+    await db.query(
+      `INSERT INTO publishing_schedule (news_id, scheduled_for, time_zone, idempotency_key, created_by) VALUES ($1, $2, $3, $4, $5)`,
+      [newsId, when.toISOString(), timeZone, `sched:${randomUUID()}`, by],
+    );
   }
 
   private async cancelSchedules(db: PoolClient, newsId: string, why: string) {

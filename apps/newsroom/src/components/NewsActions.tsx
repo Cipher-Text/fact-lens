@@ -4,37 +4,13 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { newsFormats, type AvailableTransition, type NewsFormat } from '@fact-lens/contracts';
 import { formatLabel, statusLabel } from '@/lib/format';
-import { announce } from '@/lib/announce';
 import { bff } from '@/lib/client';
 import { submitWith } from '@/lib/form';
 import { SectionPicker, type SectionOption, type Sections } from './SectionPicker';
 import { buttonClass, Empty, Field, inputClass, Notice } from './ui';
+import { dhakaToIso, useCommand } from './command';
 
 type Failure = { message: string; issues: string[] } | null;
-
-function useCommand() {
-  const router = useRouter();
-  const [error, setError] = useState<Failure>(null);
-  const [pending, start] = useTransition();
-  const run = (method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown, after?: () => void) => {
-    setError(null);
-    start(async () => {
-      const res = await bff(method, path, body);
-      if (!res.ok) {
-        const message = res.reason === 'mfa_required' ? 'This step needs a sign-in with a second factor. Sign out and sign in again with MFA.' : res.message;
-        announce(`Not saved: ${message}`, 'error');
-        return setError({ message, issues: res.issues });
-      }
-      after?.();
-      announce('Saved');
-      router.refresh();
-    });
-  };
-  return { error, pending, run };
-}
-
-/** Datetime-local has no zone; the desk works in Dhaka time (UTC+6, no daylight saving). */
-const dhakaToIso = (local: string) => new Date(`${local}:00+06:00`).toISOString();
 
 export function TransitionPanel({ newsId, transitions }: { newsId: string; transitions: AvailableTransition[] }) {
   const { error, pending, run } = useCommand();

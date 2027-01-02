@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
 import {
   correctionCreateSchema, editorialCapabilities, leadImageSchema, newsRelatedSchema, localeCodeSchema, revisionCreateSchema, newsCreateSchema,
-  newsFilterSchema, newsListQuerySchema, newsMetaSchema, scheduleQuerySchema, transitionRequestSchema, translationSaveSchema,
+  newsFilterSchema, newsListQuerySchema, newsMetaSchema, rescheduleRequestSchema, scheduleQuerySchema, transitionRequestSchema, translationSaveSchema,
   type Principal, type NewsCounts, type NewsDetail, type NewsList, type ScheduleList,
 } from '@fact-lens/contracts';
 import type { FastifyRequest } from 'fastify';
@@ -29,8 +29,8 @@ export class NewsController {
   /** The publishing calendar. Declared before `:id` for the same reason as "counts". */
   @Get('schedules')
   @RequireAnyCapability(...editorialCapabilities)
-  schedules(@Query() query: unknown): Promise<ScheduleList> {
-    return this.news.schedules(parse(scheduleQuerySchema, query).newsId);
+  schedules(@Query() query: unknown, @CurrentPrincipal() p: Principal): Promise<ScheduleList> {
+    return this.news.schedules(p, parse(scheduleQuerySchema, query).newsId);
   }
 
   @Get(':id')
@@ -104,6 +104,13 @@ export class NewsController {
   @RequireAnyCapability(...editorialCapabilities)
   transition(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest) {
     return this.news.transition(id, parse(transitionRequestSchema, body), actor(p, req));
+  }
+
+  /** Moves a waiting schedule. The capability is checked in the service: it depends on the desk's policy. */
+  @Put(':id/schedule')
+  @RequireAnyCapability(...editorialCapabilities)
+  reschedule(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentPrincipal() p: Principal, @Req() req: FastifyRequest) {
+    return this.news.reschedule(id, parse(rescheduleRequestSchema, body), actor(p, req));
   }
 
   @Post(':id/corrections')

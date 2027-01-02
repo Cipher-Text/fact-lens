@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { byDay, dayLabel, dhakaTime, isOverdue } from './calendar';
 
-const entry = (scheduledFor: string) => ({ scheduleId: scheduledFor, newsId: 'n', scheduledFor, titles: {}, scheduledBy: null, failureReason: null });
+const entry = (scheduledFor: string) => ({ scheduleId: scheduledFor, newsId: 'n', scheduledFor, titles: {}, scheduledBy: null, failureReason: null, canChange: true });
 
 describe('publishing calendar', () => {
   it('groups by the Dhaka day, not the UTC day', () => {

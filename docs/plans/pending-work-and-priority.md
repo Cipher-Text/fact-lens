@@ -64,7 +64,7 @@ The review's findings are fixed and pushed (ADR-052 to ADR-060). The 503 refusal
 23. **Advertising (Epic G).** Built for the API, the site slots and a newsroom screen (ADR-070, [plan](./advertising.md)); the site shows live ads with the placeholder as fallback. Not built: impression and click counts, which need item 4 (the legal review under ADR-065), and billing. The screen edits every advertising entity, including the sections an ad shows in.
 24. **Newsletter with double opt-in.** Needs the email sender (item 33) and the consent decision (item 4).
 25. **Analytics consent and GA4.** Needs item 4.
-26. **Newsroom screens.** Calendar (still a placeholder), revision comparison, configuration screen.
+26. **Newsroom screens.** Revision comparison, configuration screen.
 27. **Media variants in the worker.** Still generated in the request.
 28. **Public features.** Topic pages, computed trending terms, Bangla review of new strings.
 33. **Email sender.** A provider-neutral sender in the worker, with Resend as the first adapter (ADR-063), bounce and complaint webhooks and a suppression list. The newsletter (24) and email for account invitations and password resets need it.
